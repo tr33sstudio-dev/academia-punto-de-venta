@@ -6,3 +6,4 @@ muestras_voz
 __pycache__/
 herramientas/.gemini-key
 .env
+herramientas/.lotes/

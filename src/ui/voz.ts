@@ -83,11 +83,15 @@ class Voz {
     if (!p) {
       p = (async () => {
         const a = await this.cargar(`voz/${k}.mp3`);
-        if (a || !import.meta.env.DEV) return a;
-        try {
-          const r = await fetch('/__voz', { method: 'POST', body: JSON.stringify({ clave: k, texto, hombre: !!o?.hombre }) });
-          if (r.ok) return await this.cargar(`voz/${k}.mp3?g=1`);
-        } catch { /* sin servidor */ }
+        if (a) return a;
+        if (import.meta.env.DEV) {
+          try {
+            const r = await fetch('/__voz', { method: 'POST', body: JSON.stringify({ clave: k, texto, hombre: !!o?.hombre }) });
+            if (r.ok) return await this.cargar(`voz/${k}.mp3?g=1`);
+          } catch { /* sin servidor */ }
+        }
+        // Si la frase aún no tiene audio con Gemini, se usa la voz anterior (edge-tts): nunca queda muda.
+        if (CONFIG.proveedor === 'gemini') return this.cargar(`voz/${claveDe(texto, CONFIG, vozEfectiva({ ...(CONFIG as ConfigVoz), proveedor: 'edge' }, !!o?.hombre))}.mp3`);
         return null;
       })();
       this.cache.set(k, p);

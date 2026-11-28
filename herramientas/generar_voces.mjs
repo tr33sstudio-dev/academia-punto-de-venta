@@ -17,7 +17,7 @@ const trabajador = async () => {
   while (pendientes.length) {
     const f = pendientes.shift();
     const archivo = archivoDe(f.t, cfg, f.hombre);
-    try { (await generarAudio(f.t, f.hombre, cfg, archivo)) ? hechas++ : fallas++; } catch (e) { fallas++; ultimoError = e.message; if (/clave|401|403/.test(e.message)) { console.error(e.message); process.exit(1); } }
+    try { (await generarAudio(f.t, f.hombre, cfg, archivo)) ? hechas++ : fallas++; } catch (e) { fallas++; ultimoError = e.message; if (/clave|401|403|diario/.test(e.message)) { console.error(e.message); pendientes.length = 0; } }
     if (existsSync(archivo) && statSync(archivo).size < 1500) { unlinkSync(archivo); }
     if ((hechas + fallas) % 20 === 0) console.log(`  ${hechas + fallas} listas…`);
   }

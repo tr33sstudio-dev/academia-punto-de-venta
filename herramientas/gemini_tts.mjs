@@ -70,7 +70,10 @@ const pausa = (ms) => new Promise((r) => setTimeout(r, ms));
  * Genera la frase con Gemini y devuelve el MP3.
  * opc: { modelo, voz, estilo }. Reintenta si la API pide esperar (límite de uso).
  */
-export async function ttsGemini(texto, opc) {
+export async function ttsGemini(texto, opc) { return wavAMp3(await ttsGeminiWav(texto, opc)); }
+
+/** Igual que ttsGemini, pero devuelve el WAV tal cual (para cortarlo después en frases). */
+export async function ttsGeminiWav(texto, opc) {
   const k = claveApi();
   if (!k) throw new Error('Falta la clave de Gemini (GEMINI_API_KEY o herramientas/.gemini-key)');
   const cuerpo = {
@@ -82,6 +85,9 @@ export async function ttsGemini(texto, opc) {
   for (let intento = 0; ; intento++) {
     const r = await fetch(`${API}/interactions`, { method: 'POST', headers: { 'content-type': 'application/json', 'x-goog-api-key': k }, body: JSON.stringify(cuerpo) });
     if (r.status === 429 || r.status >= 500) {
+      const cuerpoError = await r.text();
+      // límite diario (cuenta gratuita): no tiene sentido reintentar hasta mañana
+      if (/per day|por día|RPD/i.test(cuerpoError)) throw new Error(`Límite diario de Gemini alcanzado: ${(JSON.parse(cuerpoError).error?.message ?? cuerpoError).slice(0, 220)}`);
       if (intento >= 6) throw new Error(`Gemini ${r.status} (límite de uso): intente más tarde`);
       await pausa(Math.min(60000, 4000 * 2 ** intento));
       continue;
@@ -89,6 +95,6 @@ export async function ttsGemini(texto, opc) {
     if (!r.ok) throw new Error(`Gemini ${r.status}: ${(await r.text()).slice(0, 400)}`);
     const audio = buscarAudio(await r.json());
     if (!audio) throw new Error('Gemini no devolvió audio');
-    return wavAMp3(Buffer.from(audio, 'base64'));
+    return Buffer.from(audio, 'base64');
   }
 }
