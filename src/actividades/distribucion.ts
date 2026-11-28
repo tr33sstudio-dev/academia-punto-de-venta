@@ -1,0 +1,256 @@
+import type { Actividad } from './tipos';
+import { esperarToque, espera } from './tipos';
+import { VISTAS, ISLAS, RANURAS } from '../datos/tienda';
+import { b2w } from '../core/mundo';
+import { el } from '../ui/ui';
+import { voz } from '../ui/voz';
+import { ICONO } from '../ui/iconos';
+import { Vector3, Matrix, MeshBuilder, StandardMaterial, Color3, type Mesh, type AbstractMesh, type TransformNode } from '@babylonjs/core';
+
+type IdRanura = typeof RANURAS[number]['id'];
+const R = Object.fromEntries(RANURAS.map((r) => [r.id, r])) as Record<IdRanura, typeof RANURAS[number]>;
+const vecinas = (a: IdRanura, b: IdRanura) => {
+  const x = R[a], y = R[b];
+  return (x.col === y.col && Math.abs(x.fila - y.fila) === 1) || (x.fila === y.fila && x.col !== y.col);
+};
+
+interface Regla { titulo: string; por: string; pts: number; cumple: (en: Record<string, IdRanura>) => boolean; estands: string[] }
+const REGLAS: Regla[] = [
+  { titulo: 'La Huerta cerca de la entrada', por: 'Lo fresco y colorido al entrar da imagen de tienda fresca y despierta el apetito.', pts: 20, estands: ['huerta'],
+    cumple: (en) => R[en.huerta].col === 0 },
+  { titulo: 'Snacks junto a las cajas', por: 'Son compras por impulso: se venden más donde el cliente espera para pagar.', pts: 20, estands: ['snacks'],
+    cumple: (en) => en.snacks === 'F1' },
+  { titulo: 'Licores en la fila de adelante', por: 'Son productos de alto valor: deben estar a la vista del personal de cajas.', pts: 15, estands: ['licores'],
+    cumple: (en) => R[en.licores].fila === 0 },
+  { titulo: 'Mascotas al fondo', por: 'Es una categoría de destino: el cliente la busca y, en el camino, ve más productos.', pts: 15, estands: ['mascotas'],
+    cumple: (en) => R[en.mascotas].fila === 2 },
+  { titulo: 'Cuidado personal lejos de la Huerta', por: 'Los productos de aseo e higiene no se ponen junto a los alimentos frescos.', pts: 15, estands: ['cuidado', 'huerta'],
+    cumple: (en) => !vecinas(en.cuidado, en.huerta) },
+  { titulo: 'Abarrotes lejos de la entrada', por: 'Son productos básicos: si están al fondo, el cliente recorre toda la tienda.', pts: 15, estands: ['abarrotes'],
+    cumple: (en) => R[en.abarrotes].col === 1 },
+];
+/** Arreglo inicial desordenado (puntaje bajo, para que haya mucho por mejorar). */
+const INICIAL: Record<string, IdRanura> = { mascotas: 'F1', abarrotes: 'M1', snacks: 'B1', huerta: 'F2', licores: 'M2', cuidado: 'B2' };
+/** Cómo está la tienda en Blender. */
+const ORIGINAL: Record<string, IdRanura> = { snacks: 'F1', huerta: 'M1', licores: 'B1', mascotas: 'F2', cuidado: 'M2', abarrotes: 'B2' };
+
+/** Paso 8: Distribuya la tienda desde una vista cenital. */
+export const distribucion: Actividad = {
+  id: 'distribucion',
+  titulo: 'Distribuya la tienda',
+  lugar: 'Vista cenital de toda la tienda',
+  icono: 'mapa',
+  aprendera: ['Cómo la ubicación de cada estand cambia lo que el cliente compra.', 'Categorías de impulso, de destino y de alto valor.', 'Qué productos no deben ir juntos.'],
+  minutos: 5,
+  clave: 'La distribución guía el recorrido del cliente: frescos al entrar, impulso junto a las cajas, destino al fondo y alto valor a la vista.',
+  async ejecutar({ mundo, ui }) {
+    const estands: Record<string, { raiz: TransformNode | AbstractMesh; mallas: AbstractMesh[]; etiqueta: ReturnType<typeof mundo.anclar>; div: HTMLElement }> = {};
+    for (const isla of ISLAS) {
+      const mallas = mundo.estand(isla.id);
+      const raiz = (mundo.nodo('STAND_' + isla.id) as TransformNode | null) ?? mallas[0];
+      if (!raiz || !mallas.length) continue;
+      mallas.forEach((m) => { m.unfreezeWorldMatrix(); m.isPickable = true; m.metadata = { ...(m.metadata ?? {}), tocable: true, isla: isla.id }; });
+      raiz.unfreezeWorldMatrix?.();
+      const div = el('div', { class: 'etiqueta-estand' });
+      div.innerHTML = `<div><i style="background:${isla.color}22;color:${isla.color}">${isla.icono}</i>${isla.nombre}</div>`;
+      const c = mundo.caja(mallas).centro;
+      estands[isla.id] = { raiz, mallas, etiqueta: mundo.anclar(div, new Vector3(c.x, 2.6, c.z)), div };
+    }
+    const en: Record<string, IdRanura> = { ...ORIGINAL };
+
+    const centroEstand = (id: string) => mundo.caja(estands[id].mallas).centro;
+    /** Mueve el estand para que su centro quede en el punto (mundo), opcionalmente elevado. */
+    const ubicar = (id: string, destino: Vector3, alto = 0) => {
+      const e = estands[id];
+      const actual = centroEstand(id);
+      const delta = new Vector3(destino.x - actual.x, 0, destino.z - actual.z);
+      const padre = e.raiz.parent as TransformNode | null;
+      const local = padre ? Vector3.TransformNormal(delta, Matrix.Invert(padre.getWorldMatrix())) : delta;
+      e.raiz.position.addInPlace(local);
+      const yBase = (e.raiz.metadata?.yBase ?? e.raiz.position.y) as number;
+      e.raiz.metadata = { ...(e.raiz.metadata ?? {}), yBase };
+      const altoLocal = padre ? Vector3.TransformNormal(new Vector3(0, alto, 0), Matrix.Invert(padre.getWorldMatrix())).y : alto;
+      e.raiz.position.y = yBase + altoLocal;
+      e.raiz.computeWorldMatrix(true); e.mallas.forEach((m) => m.computeWorldMatrix(true));
+      e.etiqueta.punto.set(destino.x, 2.6 + alto, destino.z);
+    };
+    const enRanura = (r: IdRanura) => b2w([R[r].c[0], R[r].c[1], 0]);
+    const animarA = (id: string, r: IdRanura, ms = 700) => {
+      const desde = centroEstand(id), hasta = enRanura(r);
+      return mundo.animar(ms, (e) => ubicar(id, Vector3.Lerp(desde, hasta, e), Math.sin(e * Math.PI) * 0.9), 'suave');
+    };
+
+    // 1) Toma: grúa hasta la vista cenital
+    ui.ocultarPanel();
+    mundo.miradaLibre = false;
+    await mundo.ver(VISTAS.panoramica, 1600, { curva: 'grua' });
+    mundo.verTecho(false);
+    await mundo.ver({ ojo: VISTAS.cenital[0], obj: VISTAS.cenital[1], fov: 0.5 }, 2600, { curva: 'grua', alto: 6, ease: 'cine' });
+    // alfombras luminosas bajo cada ranura (neutras al acomodar; verde/rojo al evaluar)
+    const alfombras: Record<IdRanura, { malla: Mesh; mat: StandardMaterial }> = {} as any;
+    for (const r of RANURAS) {
+      const malla = MeshBuilder.CreateGround('alfombra_' + r.id, { width: 8.6, height: 2.3 }, mundo.scene);
+      malla.position = b2w([r.c[0], r.c[1], 0.1]); malla.isPickable = false;
+      const mat = new StandardMaterial('mat_alfombra_' + r.id, mundo.scene);
+      mat.disableLighting = true; mat.emissiveColor = new Color3(1, 0.88, 0); mat.alpha = 0.1;
+      malla.material = mat;
+      alfombras[r.id] = { malla, mat };
+    }
+    const pintarAlfombras = (estado: 'neutro' | 'resultado') => {
+      for (const r of RANURAS) {
+        const { mat } = alfombras[r.id];
+        if (estado === 'neutro') { mat.emissiveColor = new Color3(1, 0.88, 0); mat.alpha = 0.1; continue; }
+        const id = Object.keys(en).find((k) => en[k] === r.id)!;
+        const ok = REGLAS.filter((x) => x.estands.includes(id)).every((x) => x.cumple(en));
+        mat.emissiveColor = ok ? new Color3(0.24, 0.86, 0.59) : new Color3(1, 0.36, 0.3); mat.alpha = 0.6;
+      }
+    };
+    const marcas = [
+      mundo.anclar(Object.assign(el('div', { class: 'marca-mapa' }), { innerHTML: '<div>← Entrada</div>' }), b2w([-30.2, 51.4, 0])),
+      mundo.anclar(Object.assign(el('div', { class: 'marca-mapa' }), { innerHTML: '<div>Cajas</div>' }), b2w([-28.0, 47.6, 0])),
+      mundo.anclar(Object.assign(el('div', { class: 'marca-mapa' }), { innerHTML: '<div>Fondo de la tienda</div>' }), b2w([-18.0, 61.0, 0])),
+    ];
+    // 2) "Así está hoy": desordenar con animación
+    await espera(400);
+    ui.aviso('info', 'Vamos a reorganizar', ' Revolvimos los estands. Su tarea es ubicarlos donde más venden.', 3500);
+    await Promise.all(ISLAS.map((isla, i) => espera(i * 140).then(() => animarA(isla.id, INICIAL[isla.id], 900))));
+    Object.assign(en, INICIAL);
+
+    let elegido: string | null = null;
+    /** Estands que ya se evaluaron bien: quedan fijos (candado) y solo se mueven los demás. */
+    const bloqueados = new Set<string>();
+    const nombre = (id: string) => ISLAS.find((i) => i.id === id)?.nombre ?? id;
+    const bienUbicado = (id: string) => REGLAS.filter((r) => r.estands.includes(id) && r.estands[0] === id).every((r) => r.cumple(en))
+      && REGLAS.some((r) => r.estands[0] === id);
+    const pintar = () => { for (const [id, e] of Object.entries(estands)) { e.div.classList.toggle('elegido', id === elegido); e.div.classList.toggle('fijo', bloqueados.has(id)); } };
+    const avisarFijo = (id: string) => ui.aviso('info', `${nombre(id)} ya está bien ubicado`, ' Quedó fijo. Mueva solo los estands marcados en rojo.');
+    /** Al dejar un estand en un buen lugar, la voz explica por qué va ahí. */
+    const explicar = (antes: Record<string, boolean>, movidos: string[]) => {
+      const nuevo = movidos.find((id) => !antes[id] && bienUbicado(id));
+      if (!nuevo) return;
+      const r = REGLAS.find((x) => x.estands[0] === nuevo)!;
+      ui.aviso('ok', `¡Buen lugar para ${nombre(nuevo)}!`, ' ' + r.por, 5200);
+      void voz.leer(`Buen lugar. ${r.titulo}: ${r.por}`);
+    };
+    const intercambiar = async (a: string, destino: IdRanura) => {
+      const b = Object.keys(en).find((k) => en[k] === destino)!;
+      const origen = en[a];
+      if (b === a) { await animarA(a, origen, 400); return; }
+      if (bloqueados.has(b)) { avisarFijo(b); await animarA(a, origen, 500); return; }
+      const antes = Object.fromEntries(Object.keys(en).map((k) => [k, bienUbicado(k)]));
+      en[a] = destino; en[b] = origen;
+      await Promise.all([animarA(a, destino), animarA(b, origen)]);
+      explicar(antes, [a, b]);
+    };
+    const puntaje = () => REGLAS.reduce((s, r) => s + (r.cumple(en) ? r.pts : 0), 0);
+
+    // 3) arrastrar estands
+    let arrastrado: string | null = null;
+    mundo.arrastre = {
+      alIniciar: (m) => {
+        const id = m?.metadata?.isla as string | undefined;
+        if (!id) return false;
+        if (bloqueados.has(id)) { avisarFijo(id); return false; }
+        arrastrado = id; elegido = id; pintar();
+        return true;
+      },
+      alMover: (x, y) => {
+        if (!arrastrado) return;
+        const p = mundo.pisoBajo(x, y);
+        if (p) ubicar(arrastrado, p, 0.9);
+      },
+      alSoltar: async (x, y) => {
+        const id = arrastrado; arrastrado = null;
+        if (!id) return;
+        const p = mundo.pisoBajo(x, y);
+        let mejor: IdRanura = en[id], dMin = Infinity;
+        if (p) for (const r of RANURAS) { const d = Vector3.Distance(p, enRanura(r.id)); if (d < dMin) { dMin = d; mejor = r.id; } }
+        elegido = null; pintar();
+        await intercambiar(id, dMin < 6 ? mejor : en[id]);
+      },
+    };
+
+    const lista = el('div', { class: 'reglas' });
+    const pintarReglas = (mostrarResultado: boolean) => {
+      lista.replaceChildren(...REGLAS.map((r) => {
+        const ok = r.cumple(en);
+        const d = el('div', { class: `regla ${mostrarResultado ? (ok ? 'bien' : 'mal') : ''}` });
+        d.innerHTML = `<i>${mostrarResultado ? (ok ? ICONO.ok : ICONO.no) : ICONO.info}</i><div><b>${r.titulo}</b>${mostrarResultado ? `<small>${r.por}</small>` : ''}</div><span class="pts">${mostrarResultado ? (ok ? '+' + r.pts : '0') : r.pts + ' pts'}</span>`;
+        return d;
+      }));
+    };
+    let revisiones = 0, mejor = 0;
+    try {
+      for (;;) {
+        pintarReglas(false);
+        await new Promise<void>((fin) => {
+          ui.panel({
+            icono: 'mapa', etiqueta: revisiones ? `Intento ${revisiones + 1}` : 'Vista cenital',
+            titulo: 'Ubique cada estand donde más vende',
+            texto: '<b>Arrastre</b> un estand sobre otro para cambiarlos de lugar. También puede <b>tocar dos estands</b> para intercambiarlos. La entrada está a la izquierda y las cajas adelante.',
+            extra: el('div', {}, el('p', { class: 'referencia__titulo' }, 'Lo que se evalúa'), lista),
+            acciones: [{ texto: 'Evaluar mi distribución', icono: 'ok', alHacer: () => fin() }],
+          });
+          ui.ayuda(() => {
+            const r = REGLAS.find((x) => !x.cumple(en));
+            if (!r) { ui.aviso('ok', 'Va muy bien', ' Todas las reglas se cumplen. Toque «Evaluar».'); return; }
+            const m = mundo.resaltar(r.estands.flatMap((id) => estands[id].mallas), 'guia', r.titulo);
+            setTimeout(() => m.dispose(), 4200);
+          });
+          // tocar dos estands para intercambiar
+          (async () => {
+            while (true) {
+              const t = await esperarToque({ mundo });
+              if (!t?.dato.isla) continue;
+              const id = t.dato.isla as string;
+              if (bloqueados.has(id)) { avisarFijo(id); continue; }
+              if (!elegido) { elegido = id; pintar(); continue; }
+              if (elegido === id) { elegido = null; pintar(); continue; }
+              const a = elegido; elegido = null; pintar();
+              await intercambiar(a, en[id]);
+            }
+          })();
+        });
+        mundo.alTocar = null;
+        revisiones++;
+        const p = puntaje();
+        mejor = Math.max(mejor, p);
+        pintarAlfombras('resultado');
+        for (const [id, e] of Object.entries(estands)) {
+          const reglasDe = REGLAS.filter((r) => r.estands.includes(id));
+          e.div.classList.toggle('bien', reglasDe.every((r) => r.cumple(en)));
+          e.div.classList.toggle('mal', reglasDe.some((r) => !r.cumple(en)));
+        }
+        pintarReglas(true);
+        // los estands bien ubicados quedan fijos; solo se pueden mover los que fallan
+        for (const id of Object.keys(estands)) if (REGLAS.filter((r) => r.estands.includes(id)).every((r) => r.cumple(en))) bloqueados.add(id);
+        pintar();
+        const quedan = Object.keys(estands).filter((id) => !bloqueados.has(id)).map(nombre);
+        const d = await new Promise<string>((fin) => ui.panel({
+          icono: p >= 85 ? 'trofeo' : 'mapa', etiqueta: `Resultado · intento ${revisiones}`,
+          titulo: p === 100 ? '¡Distribución perfecta!' : p >= 70 ? 'Muy buena distribución' : 'Se puede mejorar',
+          texto: `<span class="puntaje-grande"><b>${p}</b><span>/ 100 puntos</span></span>` + (p < 100 ? `Los estands en <b>verde</b> quedaron fijos. Falta mover: <b>${quedan.join(', ')}</b>.` : ''),
+          extra: lista,
+          acciones: p < 100
+            ? [{ id: 'mejorar', texto: 'Mover los que faltan', icono: 'repetir', alHacer: () => fin('mejorar') }, { id: 'seguir', texto: 'Terminar así', icono: 'flecha', tipo: 'secundario', alHacer: () => fin('seguir') }]
+            : [{ id: 'seguir', texto: 'Continuar', icono: 'flecha', alHacer: () => fin('seguir') }],
+        }));
+        pintarAlfombras('neutro');
+        Object.values(estands).forEach((e) => { e.div.classList.remove('bien', 'mal'); });
+        if (d === 'seguir') break;
+      }
+    } finally {
+      mundo.arrastre = null; mundo.alTocar = null;
+      ui.ocultarPanel();
+      // dejar la tienda como estaba (las demás actividades usan la distribución original)
+      await Promise.all(ISLAS.map((isla) => estands[isla.id] && animarA(isla.id, ORIGINAL[isla.id], 900)));
+      Object.values(estands).forEach((e) => { e.etiqueta(); e.mallas.forEach((m) => { m.isPickable = false; m.metadata.tocable = false; }); });
+      marcas.forEach((q) => q());
+      Object.values(alfombras).forEach((a) => { a.mat.dispose(); a.malla.dispose(); });
+      mundo.verTecho(true);
+      mundo.miradaLibre = true;
+      await mundo.ver(VISTAS.panoramica, 2200, { curva: 'grua' });
+    }
+    return { puntaje: Math.max(40, mejor - (revisiones - 1) * 4), detalle: `Mejor distribución: ${mejor}/100 en ${revisiones} intento(s)` };
+  },
+};

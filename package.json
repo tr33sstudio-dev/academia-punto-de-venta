@@ -1,0 +1,23 @@
+{
+  "name": "experiencia-punto-de-venta",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "description": "Experiencia de formación para mercaderistas: tienda 3D con actividades guiadas (PC y celular).",
+  "scripts": {
+    "dev": "vite --host",
+    "build": "tsc --noEmit && vite build",
+    "preview": "vite preview --host",
+    "voces": "node herramientas/generar_voces.mjs"
+  },
+  "devDependencies": {
+    "typescript": "^7.0.2",
+    "vite": "^8.4.0"
+  },
+  "dependencies": {
+    "@babylonjs/core": "^9.38.0",
+    "@babylonjs/loaders": "^9.38.0",
+    "@fontsource-variable/fraunces": "^5.3.0",
+    "@fontsource-variable/manrope": "^5.3.0"
+  }
+}
