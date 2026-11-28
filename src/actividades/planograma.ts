@@ -7,6 +7,7 @@ import { b2w } from '../core/mundo';
 import { texturaEtiqueta, type VarianteEtiqueta } from '../core/etiquetas';
 import { el, pesos } from '../ui/ui';
 import { sonido } from '../ui/sonido';
+import { voz } from '../ui/voz';
 import { Vector3, Quaternion, type Mesh, type AbstractMesh } from '@babylonjs/core';
 
 /** Planograma del entrepaño: de izquierda a derecha, de menor a mayor contenido y por bloque de marca. */
@@ -148,20 +149,27 @@ export const planograma: Actividad = {
         marcasError = mal.map((r) => mundo.resaltar([r.cara!.unidades[0]], 'error', `Espacio ${r.i + 1}`));
         sonido.fallo();
         const nom = (s: string) => `${CATALOGO[s].marca} ${CATALOGO[s].contenido}`;
+        // razones fijas (así cada una tiene su audio ya generado)
+        const RAZON = {
+          bloqueRoa: 'Aquí empieza el bloque de <b>Roa</b>: los productos Diana deben quedar juntos, a la izquierda, para no partir el bloque de marca.',
+          roaEntreDiana: '<b>Roa</b> es otra marca: va al final, en su propio bloque. Si queda entre los Diana, <b>rompe el bloque de marca</b> y el cliente no encuentra fácil su producto.',
+          grandeAntes: 'El de <b>1000 gramos</b> va después del de 500: se ordena <b>de menor a mayor gramaje</b>, de izquierda a derecha.',
+          chicoDespues: 'El de <b>500 gramos</b> va antes, a la izquierda: primero el <b>menor gramaje</b>.',
+        };
         const porQue = (puesto: string, debe: string) => {
           const mP = CATALOGO[puesto].marca, mD = CATALOGO[debe].marca;
-          if (mP !== mD && mD === 'Roa') return `aquí empieza el bloque de <b>Roa</b>. ${nom(puesto)} debe quedar junto a los demás Diana, a la izquierda, para no partir el bloque de marca.`;
-          if (mP !== mD) return `<b>Roa</b> es otra marca: va al final, en su propio bloque. Si queda entre los Diana, <b>rompe el bloque de marca</b> y el cliente no encuentra fácil su producto.`;
-          return /1000/.test(puesto)
-            ? `el de <b>1000 g</b> va después del de 500 g: se ordena <b>de menor a mayor gramaje</b>, de izquierda a derecha.`
-            : `el de <b>500 g</b> va antes, a la izquierda: primero el <b>menor gramaje</b>.`;
+          if (mP !== mD && mD === 'Roa') return RAZON.bloqueRoa;
+          if (mP !== mD) return RAZON.roaEntreDiana;
+          return /1000/.test(puesto) ? RAZON.grandeAntes : RAZON.chicoDespues;
         };
+        const razones = mal.map((r) => porQue(r.cara!.sku, ORDEN[r.i]));
         void ui.modal({
           icono: 'error', kicker: `Revisión ${revisiones}`, titulo: mal.length === 1 ? 'Hay un producto fuera de lugar' : `Hay ${mal.length} productos fuera de lugar`,
-          html: '<ul class="lista-razones">' + mal.map((r) => `<li><b>Espacio ${r.i + 1}</b> (contando desde la izquierda): puso <b>${nom(r.cara!.sku)}</b>, pero va <b>${nom(ORDEN[r.i])}</b>, porque ${porQue(r.cara!.sku, ORDEN[r.i])}</li>`).join('') + '</ul>Están marcados en rojo en la repisa. Tóquelos para quitarlos y vuelva a ubicarlos.',
+          html: '<ul class="lista-razones">' + mal.map((r, k) => `<li><b>Espacio ${r.i + 1}</b> (desde la izquierda): puso <b>${nom(r.cara!.sku)}</b>, pero va <b>${nom(ORDEN[r.i])}</b>. ${razones[k]}</li>`).join('') + '</ul>Están marcados en rojo en la repisa. Tóquelos para quitarlos y vuelva a ubicarlos.',
           acciones: [{ texto: 'Corregir', icono: 'flecha' }],
-          leer: true,
+          leer: false,
         });
+        void voz.leer(['Revise los productos marcados en rojo.', ...new Set(razones)]);
       };
       ui.ayuda(() => {
         pistas++;

@@ -130,7 +130,7 @@ export const distribucion: Actividad = {
       if (!nuevo) return;
       const r = REGLAS.find((x) => x.estands[0] === nuevo)!;
       ui.aviso('ok', `¡Buen lugar para ${nombre(nuevo)}!`, ' ' + r.por, 5200);
-      void voz.leer(`Buen lugar. ${r.titulo}: ${r.por}`);
+      void voz.leer(['Buen lugar para este estand.', r.titulo, r.por]);
     };
     const intercambiar = async (a: string, destino: IdRanura) => {
       const b = Object.keys(en).find((k) => en[k] === destino)!;

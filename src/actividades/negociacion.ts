@@ -7,7 +7,7 @@ import { b2w } from '../core/mundo';
 import { el } from '../ui/ui';
 import { voz } from '../ui/voz';
 import { MARCAS, lineasAdmin, type Marca } from '../datos/dialogosAdmin.js';
-import { Color3, DynamicTexture, MeshBuilder, StandardMaterial, Vector3, type Mesh, type AbstractMesh } from '@babylonjs/core';
+import { Color3, DynamicTexture, MeshBuilder, Ray, StandardMaterial, Vector3, type Mesh, type AbstractMesh } from '@babylonjs/core';
 
 // ---------------------------------------------------------------------------
 // Datos: marcas que se pueden negociar y banco de situaciones (se eligen al azar)
@@ -89,19 +89,24 @@ function bocaAdmin(ctx: Contexto): { dispose(): void } {
   const cabeza = mallas.flatMap((m) => { const p = m.getVerticesData('position'); if (!p) return []; const w = m.getWorldMatrix(); const out: Vector3[] = []; for (let i = 0; i < p.length; i += 3) { const v = Vector3.TransformCoordinates(new Vector3(p[i], p[i + 1], p[i + 2]), w); if (v.y > max.y - alto * 0.16) out.push(v); } return out; });
   if (!cabeza.length) return { dispose() {} };
   const cx = cabeza.reduce((a, v) => a + v.x, 0) / cabeza.length, cz = cabeza.reduce((a, v) => a + v.z, 0) / cabeza.length;
-  const delante = Math.max(...cabeza.map((v) => (v.x - cx) * haciaCam.x + (v.z - cz) * haciaCam.z));
-  const pos = new Vector3(cx, max.y - alto * 0.105, cz).add(haciaCam.scale(delante + 0.004));
+  // un rayo desde delante de la cara hacia la boca dibujada: la boca 3D se pega a la superficie
+  const aprox = new Vector3(cx, max.y - alto * 0.113, cz);
+  const hit = s.pickWithRay(new Ray(aprox.add(haciaCam.scale(0.6)), haciaCam.scale(-1), 1.2), (m) => mallas.includes(m));
+  const normal = hit?.hit ? (hit.getNormal(true) ?? haciaCam) : haciaCam;
+  const n = normal.add(haciaCam).normalize();   // un poco hacia la cámara, para que se vea de frente
+  const pos = hit?.hit && hit.pickedPoint ? hit.pickedPoint.add(n.scale(0.004)) : aprox.add(haciaCam.scale(0.12));
   const mat = new StandardMaterial('mat_boca', s);
-  mat.diffuseColor = new Color3(0.18, 0.04, 0.05); mat.emissiveColor = new Color3(0.12, 0.02, 0.03); mat.specularColor = Color3.Black();
+  mat.diffuseColor = new Color3(0.2, 0.05, 0.06); mat.emissiveColor = new Color3(0.14, 0.03, 0.04); mat.specularColor = Color3.Black();
+  mat.backFaceCulling = false;
   const boca = MeshBuilder.CreateDisc('boca_admin', { radius: 0.5, tessellation: 24 }, s);
   boca.material = mat; boca.isPickable = false; boca.position = pos;
-  boca.lookAt(pos.subtract(haciaCam));   // el disco mira hacia la cámara
-  boca.scaling.set(0.042, 0.004, 1);
+  boca.lookAt(pos.subtract(n));
+  boca.scaling.set(0.05, 0.007, 1);
   let abierta = 0;
   const obs = s.onBeforeRenderObservable.add(() => {
     const n = voz.nivel();
-    abierta += ((n > 0.04 ? 0.006 + n * 0.026 : 0.004) - abierta) * 0.45;
-    boca.scaling.y = abierta; boca.scaling.x = 0.042 - abierta * 0.25;
+    abierta += ((n > 0.04 ? 0.01 + n * 0.03 : 0.007) - abierta) * 0.45;
+    boca.scaling.y = abierta; boca.scaling.x = 0.05 - abierta * 0.3;
   });
   return { dispose: () => { s.onBeforeRenderObservable.remove(obs); boca.dispose(); mat.dispose(); } };
 }

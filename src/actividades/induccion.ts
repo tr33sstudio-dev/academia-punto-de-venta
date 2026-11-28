@@ -2,6 +2,7 @@ import type { Actividad } from './tipos';
 import { esperarToque, espera } from './tipos';
 import { VISTAS, ZONAS } from '../datos/tienda';
 import { ES_PC } from '../core/mundo';
+import { voz } from '../ui/voz';
 
 /** Paso 1: aprender a usar la herramienta (tocar objetos, mover la cámara y usar los botones). Zona: cajas. */
 export const induccion: Actividad = {
@@ -56,6 +57,7 @@ export const induccion: Actividad = {
       }, 300);
     });
     mundo.recentrar();
+    ui.tarea(null);
 
     // Los botones de la barra: un cursor señala cada botón real mientras se explica
     const botones: { txt: RegExp; titulo: string; texto: string }[] = [
@@ -181,7 +183,8 @@ export const recorrido: Actividad = {
     for (let i = 0; i < preguntas.length; i++) {
       const q = preguntas[i];
       const quitarGlobo = ui.cliente(q.quien, `«${q.dice}»`);
-      ui.panel({ icono: 'chat', etiqueta: `Cliente ${i + 1} de ${preguntas.length}${racha >= 2 ? ` · racha de ${racha}` : ''}`, titulo: `${q.quien} pregunta`, texto: `«${q.dice}»<br>¿A qué estand lo envía? <b>Toque el estand</b> en la vista de arriba.` });
+      ui.panel({ icono: 'chat', etiqueta: `Cliente ${i + 1} de ${preguntas.length}${racha >= 2 ? ` · racha de ${racha}` : ''}`, titulo: `${q.quien} pregunta`, texto: `«${q.dice}»<br>¿A qué estand lo envía? <b>Toque el estand</b> en la vista de arriba.`, leer: false });
+      void voz.leer([q.dice]);
       ui.tarea('Toque el estand al que debe ir el cliente', 'mapa');
       let intentos = 0;
       while (true) {
@@ -198,11 +201,14 @@ export const recorrido: Actividad = {
         racha = 0;
         const mal = mundo.resaltar(mundo.estand(t.dato.estand), 'error', 'No es aquí');
         const guia = mundo.resaltar(mundo.estand(q.estand), 'guia', 'Aquí');
-        await ui.modal({
+        const explicacion = ui.modal({
           icono: 'error', kicker: 'Revisemos', titulo: `${NOMBRE[t.dato.estand] ?? 'Ese estand'} no es el lugar`,
           html: `Ahí no lo va a encontrar. ${q.por}<br><br>Le marcamos en amarillo dónde está: <b>${NOMBRE[q.estand]}</b>. Tóquelo para enviar al cliente.`,
           acciones: [{ texto: 'Entendido', icono: 'flecha' }],
+          leer: false,
         });
+        void voz.leer(['Ahí no lo va a encontrar.', q.por]);
+        await explicacion;
         mal.dispose(); setTimeout(() => guia.dispose(), 2500);
       }
       quitarGlobo();

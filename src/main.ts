@@ -319,9 +319,40 @@ async function iniciar() {
 
   ui.barraVisible(false);
   await carga.cerrar();
-  // atajo de desarrollo: ?paso=4 abre directamente esa actividad
-  const pasoDev = Number(new URLSearchParams(location.search).get('paso'));
-  if (import.meta.env.DEV && pasoDev > 0) {
+  // Menú de pruebas: tecla P → saltar a la intro, a cualquier paso o al certificado (recarga con ?paso=…)
+  let menuAbierto = false;
+  window.addEventListener('keydown', async (e) => {
+    if (e.key.toLowerCase() !== 'p' || e.ctrlKey || e.metaKey || e.altKey || menuAbierto) return;
+    const t = e.target as HTMLElement | null;
+    if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.isContentEditable)) return;
+    menuAbierto = true;
+    const lista = el('div', { class: 'menu-saltos' });
+    let elegir: (v: string) => void = () => {};
+    const elegido = new Promise<string>((r) => (elegir = r));
+    const opcion = (v: string, num: string, txt: string) => { const b = el('button', { type: 'button', class: 'opcion' }, el('span', { class: 'letra' }, num), el('span', {}, txt)); b.onclick = () => elegir(v); lista.append(b); };
+    opcion('intro', '▶', 'Intro (cinemática y conceptos)');
+    RUTA.forEach((a, i) => opcion(String(i + 1), String(i + 1), a.titulo));
+    opcion('certificado', '★', 'Certificado final');
+    const cerrar = ui.modal({ icono: 'mapa', kicker: 'Menú de pruebas · tecla P', titulo: 'Ir a una sección', contenido: lista, acciones: [{ id: 'cancelar', texto: 'Cancelar', tipo: 'secundario' }], ancho: 'ancho' });
+    const v = await Promise.race([elegido, cerrar]);
+    menuAbierto = false;
+    if (v === 'cancelar' || !v) return;
+    const u = new URL(location.href); u.searchParams.delete('intro'); u.searchParams.set('paso', v);
+    location.href = u.toString();
+  });
+
+  // ?paso=4 abre directamente esa actividad; ?paso=intro, la intro; ?paso=certificado, el certificado
+  const paramPaso = new URLSearchParams(location.search).get('paso');
+  if (paramPaso === 'certificado') { progreso.estado.nombre ||= 'Prueba'; ui.barraVisible(true); await certificado(ctx); return; }
+  if (paramPaso === 'intro') {
+    await intro(mundo);
+    await bienvenida();
+    for (let i = progreso.estado.paso; i < RUTA.length; i++) await ejecutarPaso(ctx, i);
+    await certificado(ctx);
+    return;
+  }
+  const pasoDev = Number(paramPaso);
+  if (pasoDev > 0) {
     progreso.estado.paso = Math.min(RUTA.length, pasoDev - 1); progreso.estado.nombre ||= 'Prueba'; progreso.estado.vioIntro = true;
     ui.barraVisible(true);
     for (let i = progreso.estado.paso; i < RUTA.length; i++) await ejecutarPaso(ctx, i);

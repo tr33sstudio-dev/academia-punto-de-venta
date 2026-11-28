@@ -162,6 +162,9 @@ export class Mundo {
     this.moverEstand('promocional', [-5.98, 49.45]);
     this.ambiente();
     this.materiales();
+    // Paneles de luz del techo y del muro del fondo: su cara luminosa está en el mismo plano que la
+    // caja que los sostiene (z-fighting al mover la cámara). Se adelantan un poco en profundidad.
+    for (const mat of this.scene.materials) if (/^свет/.test(mat.name)) { mat.zOffset = -2; mat.zOffsetUnits = -4; }
     this.luces(datos.luces);
     this.postproceso();
     this.capasResaltado();

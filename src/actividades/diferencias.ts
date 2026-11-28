@@ -108,7 +108,7 @@ export const diferencias: Actividad = {
           'Eso está correcto. Busque algo que no encaje: otra categoría, un empaque al revés o de lado, o una etiqueta de otro producto.',
         ];
         ui.aviso('error', 'Aquí está todo bien', ' ' + frases[fallos % frases.length]);
-        void voz.leer('Aquí está todo bien. ' + frases[fallos % frases.length]);
+        void voz.leer(['Aquí está todo bien.', frases[fallos % frases.length]]);
         continue;
       }
       e.hallado = true; marca?.dispose(); marca = null;

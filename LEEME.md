@@ -33,12 +33,19 @@ Experiencia web de formación para mercaderistas: una tienda en 3D con una ruta 
 - **Conceptos**: glosario completo de la capacitación, con buscador.
 - **Explorar**: camina libremente por la tienda en cualquier momento (W A S D o flechas, arrastrar para mirar, rueda para avanzar, Shift para ir más rápido; en celular, flechas en pantalla). No atraviesa paredes ni estands. «Volver a la actividad» (o Esc) regresa exactamente a donde estaba.
 - **Voz**: apagada por defecto; se enciende con el botón «Voz».
+- **Música** y **Efectos**: botones de la barra. Música de ambiente suave (encendida por defecto, arranca con el primer toque) y sonidos de acierto, error y transición. Todo se genera con WebAudio (sin archivos), en `src/ui/sonido.ts`.
+- **Intro**: avanza solo cuando la persona toca «Siguiente» (o Enter / espacio / flecha derecha). «Saltar intro» sigue disponible.
+- **Inducción**: un cursor amarillo señala cada botón real de la barra mientras se explica.
+- **Tecla P** (pruebas): abre un menú para saltar a la intro, a cualquier paso o al certificado.
 
 ## Voz neural
 
 - Cada frase es un audio MP3 de voz neural de Microsoft (edge-tts), guardado en `public/voz/`.
 - **Generar todas las voces de una vez** (después de cambiar textos o la voz): `npm run voces`. Genera solo las que faltan.
-- La voz y la velocidad están en `herramientas/voz.json` (por ejemplo `{"voz": "es-CO-SalomeNeural", "velocidad": "-4%"}`). Para comparar voces: `npm run voces -- --muestras` crea la carpeta `muestras_voz/` con la misma frase en varias voces.
+- La voz y la velocidad están en `herramientas/voz.json`: narradora `es-CO-SalomeNeural` y, para don Carlos (el administrador de la negociación), `vozHombre: es-CO-GonzaloNeural`. Sus frases están en `src/datos/dialogosAdmin.js` (para cada marca). Se usan voces nativas de Colombia porque las «multilingües» (Ava) leían frases cortas en inglés o francés (comprobado transcribiendo los audios).
+- Antes de leer, el texto se normaliza (`src/ui/textoVoz.js`): `$5.200` → «5200 pesos», `12,5%` → «12 coma 5 por ciento», y las palabras en MAYÚSCULAS se leen como palabras (no letra por letra), salvo siglas como PUM o SKU.
+- Solo se pueden generar por adelantado los textos fijos. Si un texto lleva variables (`${…}`), el código lee por separado las partes fijas.
+- La boca de don Carlos se mueve con el volumen de su voz (lipsync básico, `voz.nivel()`). Para comparar voces: `npm run voces -- --muestras` crea la carpeta `muestras_voz/` con la misma frase en varias voces.
 - Título y texto se leen como frases separadas; la siguiente se precarga. Al tocar cualquier botón o cerrar el panel, la voz se calla de inmediato (no se superponen).
 - Ya no se usa la voz del navegador (sonaba robótica): si falta un audio, en desarrollo se genera al momento y en la versión publicada simplemente no se lee.
 - Requiere Python con `edge-tts` (`python -m pip install edge-tts`) y conexión a internet al generar.
@@ -84,13 +91,13 @@ Qué hace el exportador:
 - **Caja registradora**: `Cube.3626` se exporta como `Caja2_Cuerpo` (la inducción la toca por nombre).
 - **Planograma**: el arroz del entrepaño 1,39 m de la bahía izquierda (abarrotes, cara sur) se exporta aparte (`GRP_Planograma`) para que la actividad lo retire y la persona lo arme.
 - **Agotados**: 6 bandejas de las neveras de carne no se exportan (son los huecos); su posición queda en `escena.json`.
-- **Errores**: 3 productos de frescos no se exportan; la web pone en su lugar un detergente, un chorizo al revés y unos nuggets de lado.
+- **Errores**: 3 productos de frescos no se exportan; la web pone en su lugar un detergente, un chorizo al revés y unos nuggets de lado (entre las papas congeladas del entrepaño de 1,39 m, a la altura de los ojos).
 - Estos nombres están en `WEB_GRUPOS` y `WEB_QUITAR` del script `herramientas/exportar_glb.py`. Si cambia esos productos en Blender, actualice allí los nombres.
 - Las colecciones de productos con etiqueta (`Cuidado_Productos`, `Harinas_Productos`, `Surtido_Productos`, `Frescos_Productos`, `Lacteos_Productos`) no se simplifican al exportar.
 ## Atajos de desarrollo
 
 - `?intro`: vuelve a mostrar la intro.
-- `?paso=4`: abre directamente la actividad 4 (solo en modo desarrollo).
+- `?paso=4`: abre directamente la actividad 4 (también `?paso=intro` y `?paso=certificado`). Funciona también en la versión publicada; es lo que usa el menú de la tecla P.
 
 ## Publicar en internet
 

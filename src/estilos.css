@@ -576,3 +576,13 @@ body.modo-explorar #escena { cursor: grab; }
 .cliente-globo--sale { animation: desaparecer .35s ease forwards; }
 .racha { display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px; border-radius: 99px; background: rgba(255,224,0,.12); color: var(--marca); font-weight: 800; font-size: .82rem; }
 @media (max-width: 760px) { .cliente-globo { right: 12px; left: 12px; top: calc(var(--barra) + 120px); } }
+
+/* Estand fijo (ya evaluado bien): candado */
+.etiqueta-estand.fijo > div { border-color: var(--exito); background: rgba(6,38,24,.92); }
+.etiqueta-estand.fijo > div::after { content: '🔒'; font-size: .8rem; margin-left: 2px; }
+/* Lista de razones (planograma, errores) */
+.lista-razones { margin: 4px 0 12px; padding-left: 18px; display: grid; gap: 8px; text-align: left; }
+.lista-razones li { line-height: 1.45; }
+.panel .lista-razones { font-size: .9rem; max-height: 30vh; overflow: auto; }
+/* Menú de pruebas (tecla P) */
+.menu-saltos { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 8px; }

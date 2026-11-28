@@ -32,12 +32,45 @@ const archivos = [];
 const recorrer = (d) => { for (const f of readdirSync(d)) { const p = join(d, f); if (statSync(p).isDirectory()) recorrer(p); else if (/\.(ts|js)$/.test(f) && !f.endsWith('.d.ts')) archivos.push(p); } };
 recorrer(join(raiz, 'src'));
 const frases = new Map(); // texto -> voz (las frases de don Carlos usan la voz de hombre)
-const re = /'((?:[^'\\\n]|\\.){8,})'|`([^`$]{8,})`|"((?:[^"\\\n]|\\.){8,})"/g;
+// Las plantillas `...` se leen completas (con ${...} adentro) para no emparejar mal las comillas;
+// las que llevan variables se descartan (no se pueden generar por adelantado).
+/** Lee los literales de texto del código: '…', "…" y `…` (también plantillas anidadas dentro de ${…}). */
+function literales(src) {
+  const out = [];
+  let i = 0;
+  const cadena = (q) => { let s = ''; i++; while (i < src.length && src[i] !== q && src[i] !== '\n') { if (src[i] === '\\') { s += src[i] + (src[i + 1] ?? ''); i += 2; } else s += src[i++]; } i++; return s; };
+  const plantilla = () => {   // i está en la comilla invertida
+    let s = '', conVariables = false; i++;
+    while (i < src.length && src[i] !== '`') {
+      if (src[i] === '\\') { s += src[i] + (src[i + 1] ?? ''); i += 2; continue; }
+      if (src[i] === '$' && src[i + 1] === '{') { conVariables = true; i += 2; codigo('}'); continue; }
+      s += src[i++];
+    }
+    i++;
+    if (!conVariables) out.push(s);
+  };
+  const codigo = (fin) => {
+    let prof = 0;
+    while (i < src.length) {
+      const c = src[i];
+      if (fin && c === '}' && prof === 0) { i++; return; }
+      if (c === '{') prof++; else if (c === '}') prof--;
+      if (c === '/' && src[i + 1] === '/') { while (i < src.length && src[i] !== '\n') i++; continue; }
+      if (c === '/' && src[i + 1] === '*') { const k = src.indexOf('*/', i + 2); i = k < 0 ? src.length : k + 2; continue; }
+      if (c === "'" || c === '"') { out.push(cadena(c)); continue; }
+      if (c === '`') { plantilla(); continue; }
+      i++;
+    }
+  };
+  codigo(null);
+  return out;
+}
 for (const a of archivos) {
   const src = readFileSync(a, 'utf8');
   const voz = /dialogosAdmin/.test(a) ? (cfg.vozHombre ?? cfg.voz) : cfg.voz;
-  for (const m of src.matchAll(re)) {
-    const crudo = (m[1] ?? m[2] ?? m[3]).replace(/\\'/g, "'").replace(/\\n/g, ' ');
+  for (const lit of literales(src)) {
+    if (lit.length < 8) continue;
+    const crudo = lit.replace(/\\'/g, "'").replace(/\\n/g, ' ');
     if (!/[a-záéíóúñ]{3,}\s+[a-záéíóúñ]{2,}/i.test(crudo)) continue;   // debe parecer una frase
     if (/^[\w./-]+$/.test(crudo) || /[{};=]|=>|\bimport\b|\.png|\.glb|rgba?\(/.test(crudo)) continue;
     const t = plano(crudo);
