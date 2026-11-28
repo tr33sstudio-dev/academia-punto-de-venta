@@ -4,15 +4,21 @@ import { VISTAS, type P3 } from '../datos/tienda';
 import { urlEtiqueta } from '../core/etiquetas';
 import { el, boton, aNumero } from '../ui/ui';
 import { Vector3, type Mesh } from '@babylonjs/core';
+import type { Vista } from '../core/mundo';
+import { VISTA_ENTREPANO, prepararConteo, reacomodar } from './shareNevera';
 
 interface Ejercicio {
   titulo: string; enunciado: string; imagenes?: string[];
   /** Dónde se plantea el ejercicio (cada uno frente al estand que corresponde). */
-  vista: [P3, P3]; lugar: string;
+  vista: [P3, P3] | Vista; lugar: string;
   tipo: 'numero' | 'opcion';
   respuesta?: number; tolerancia?: number; unidad?: string;
   opciones?: string[]; correcta?: number; explicaciones?: string[];
   solucion: string;
+  /** Cómo se resuelve, paso a paso (se muestra en el panel, sin dar el resultado). */
+  pasos?: string[];
+  /** Ejercicio en la nevera de bebidas: números de conteo y, al final, reacomodar el entrepaño. */
+  nevera?: boolean;
   despues?: (cont: HTMLElement) => void;
 }
 
@@ -27,12 +33,14 @@ const EJERCICIOS: Ejercicio[] = [
     titulo: 'Precio final de venta', vista: VISTAS.despensa, lugar: 'La despensa · lácteos',
     enunciado: 'El <b>yogur bebible La Colina de 1000 ml</b> cuesta <b>$8.250</b> y hoy tiene <b>15% de descuento</b>. ¿Cuánto paga el cliente en la caja? <span class="caja-formula">precio original − (precio original × descuento)</span>',
     imagenes: [tag('COLINA_Yogur1000')], tipo: 'numero', respuesta: 7012.5, tolerancia: 1, unidad: '$',
+    pasos: ['Pase el descuento a decimal: <b>15% = 0,15</b> (divida el porcentaje entre 100).', 'Calcule cuánto se descuenta: <b>8.250 × 0,15</b>.', 'Reste ese descuento al precio original: <b>8.250 − (lo que le dio)</b>.', 'Atajo: si descuentan el 15%, el cliente paga el 85%. Haga <b>8.250 × 0,85</b>.'],
     solucion: '<b>Vía larga:</b> 8.250 × 0,15 = 1.237,5 → 8.250 − 1.237,5 = <b>$7.012,50</b><br><b>Vía corta:</b> 8.250 × 0,85 = <b>$7.012,50</b> (pagar el 85%).',
   },
   {
     titulo: 'Precio por unidad de medida (PUM)', vista: VISTAS.arroz, lugar: 'Abarrotes · arroz',
     enunciado: 'El <b>arroz Diana de 500 g</b> cuesta <b>$2.800</b>. ¿Cuánto cuesta <b>cada gramo</b>? Divida el precio entre los gramos.',
     imagenes: [tag('DIANA_Arroz500')], tipo: 'numero', respuesta: 2800 / 500, tolerancia: 0.06, unidad: '$ por gramo',
+    pasos: ['Fórmula: <b>PUM = precio ÷ cantidad</b> (gramos, mililitros o unidades).', 'Precio del empaque: <b>$2.800</b>. Cantidad: <b>500 g</b>.', 'En la calculadora: <b>2800 ÷ 500</b>. El resultado es lo que cuesta <b>cada gramo</b>.'],
     solucion: '2.800 ÷ 500 = <b>$5,60 por gramo</b>.',
   },
   {
@@ -41,25 +49,30 @@ const EJERCICIOS: Ejercicio[] = [
     imagenes: [tag('DIANA_Arroz500'), tag('DIANA_Arroz1000')], tipo: 'opcion',
     opciones: ['La de 500 g ($2.800)', 'La de 1000 g ($5.200)', 'Cuestan lo mismo por gramo'], correcta: 1,
     explicaciones: ['Esa presentación cuesta $5,60 por gramo.', 'Cuesta $5,20 por gramo: es más barata aunque el precio total sea mayor.', 'No: una cuesta $5,60 y la otra $5,20 por gramo.'],
+    pasos: ['Calcule el PUM de cada presentación: <b>precio ÷ gramos</b>.', 'Arroz de 500 g: <b>2.800 ÷ 500</b>.', 'Arroz de 1000 g: <b>5.200 ÷ 1000</b>.', 'Es más económica la que tenga el <b>PUM más bajo</b>, aunque su precio total sea mayor.'],
     solucion: '500 g: $5,60/g · 1000 g: $5,20/g. Por eso <b>se compara el PUM y no solo el precio</b>.',
   },
   {
     titulo: 'Index de precio frente a la competencia', vista: VISTAS.arroz, lugar: 'Abarrotes · arroz',
     enunciado: 'Su producto, el <b>arroz Roa de 1000 g</b>, cuesta <b>$5.800</b>. La competencia, <b>Florhuila 1000 g</b>, cuesta <b>$5.200</b>. Calcule el índice: <span class="caja-formula">(mi precio ÷ precio competencia × 100) − 100</span>',
     imagenes: [tag('ROA_Arroz1000'), tag('FLORHUILA_Arroz1000')], tipo: 'numero', respuesta: (5800 / 5200) * 100 - 100, tolerancia: 0.6, unidad: 'puntos',
+    pasos: ['Divida su precio entre el de la competencia: <b>5.800 ÷ 5.200</b>.', 'Multiplique ese resultado por <b>100</b>.', 'Réstele <b>100</b>. Si da positivo, su producto es más caro; si da negativo, más barato; si da 0, está en <b>parity</b>.'],
     solucion: '(5.800 ÷ 5.200 × 100) − 100 = <b>+11,5 puntos</b>. El signo positivo indica que su producto está <b>por encima</b> (más caro) que la competencia. En 0 estaría en <b>parity</b> (mismo precio). Si los gramajes fueran distintos, primero se compara el PUM.',
     despues: (c) => c.append(termometro((5800 / 5200) * 100 - 100)),
   },
   {
-    titulo: 'Participación en el lineal (Share of Shelf)', vista: VISTAS.neveras, lugar: 'Nevera de bebidas y helados',
-    enunciado: 'En esta nevera, la categoría de gaseosas tiene <b>40 caras</b> en total. Su marca tiene <b>10 caras</b>. ¿Qué porcentaje del espacio ocupa su marca? <span class="caja-formula">caras de mi marca ÷ caras totales de la categoría × 100</span>',
-    tipo: 'numero', respuesta: 25, tolerancia: 0.4, unidad: '%',
-    solucion: '10 ÷ 40 × 100 = <b>25%</b> del lineal. También se puede medir en centímetros de exhibición.',
+    titulo: 'Participación en el lineal (Share of Shelf)', vista: VISTA_ENTREPANO, lugar: 'Nevera de bebidas · gaseosas',
+    enunciado: 'Su marca es <b>Big Cola</b>. Mire el entrepaño de abajo de la nevera (gaseosas de 1,5 L): los números le ayudan a contar las caras del frente. Hay <b>33 caras de gaseosas</b> (el Gatorade no cuenta: es bebida hidratante) y <b>2 son de Big Cola</b>. ¿Qué porcentaje del lineal tiene su marca? <span class="caja-formula">caras de mi marca ÷ caras totales de la categoría × 100</span>',
+    tipo: 'numero', respuesta: (2 / 33) * 100, tolerancia: 0.1, unidad: '%',
+    pasos: ['Cuente solo las caras <b>del frente</b>: las botellas de atrás son el surtido de la misma cara.', 'Cuente las caras de <b>su marca</b> (números en amarillo): <b>2</b>.', 'Cuente las caras de <b>toda la categoría</b>, solo gaseosas: <b>33</b>. El Gatorade (punto gris) es de otra categoría.', 'Divida y multiplique por 100: <b>2 ÷ 33 × 100</b>.'],
+    solucion: '2 ÷ 33 × 100 = <b>6,1%</b> del lineal. Es muy poco espacio: ahora va a reacomodar el entrepaño para ganar más caras. (También se puede medir en centímetros de exhibición.)',
+    nevera: true,
   },
   {
     titulo: 'Descuento percibido', vista: VISTAS.whisky, lugar: 'Estand de whisky',
     enunciado: 'Una promoción dice: «Lleve este whisky de <b>$34.000</b> y reciba un obsequio de <b>$15.000</b>». ¿Qué porcentaje de descuento percibe el cliente? <span class="caja-formula">valor del obsequio ÷ valor de la compra regular × 100</span>',
     tipo: 'numero', respuesta: (15000 / 34000) * 100, tolerancia: 0.6, unidad: '%',
+    pasos: ['Divida el valor del obsequio entre el precio del producto: <b>15.000 ÷ 34.000</b>.', 'Multiplique el resultado por <b>100</b> para tenerlo en porcentaje.'],
     solucion: '15.000 ÷ 34.000 × 100 = <b>44,12%</b> de descuento percibido.',
   },
   {
@@ -68,6 +81,7 @@ const EJERCICIOS: Ejercicio[] = [
     imagenes: [tag('CANOLA_Aceite1000'), tag('BUGA_Aceite1000')], tipo: 'opcion',
     opciones: ['Sí, los dos son aceite de 1000 ml', 'No, porque no son productos equivalentes: compiten en segmentos distintos'], correcta: 1,
     explicaciones: ['Tienen la misma medida, pero el aceite de oliva extra virgen es otro tipo de producto, con otro precio y otro cliente.', 'Solo se comparan productos equivalentes de la misma categoría, con la misma unidad de medida.'],
+    pasos: ['Para el índice de precio, revise que los dos productos sean <b>del mismo tipo</b> (por ejemplo, aceite de canola contra aceite de canola).', 'Que tengan la <b>misma unidad de medida</b> (ml con ml, g con g). Si el tamaño cambia, compare el PUM.', 'Que compitan por <b>el mismo cliente</b>: ese es su competidor directo.'],
     solucion: 'El índice de precio se calcula contra el <b>competidor directo</b>: productos <b>equivalentes</b>, con la <b>misma unidad</b>.',
   },
 ];
@@ -93,6 +107,13 @@ async function mostrarEtiquetas(ctx: Contexto, urls: string[]): Promise<() => vo
   return () => tarjetas.forEach((t) => mundo.mover(t, { p: t.position.add(mundo.cam.getDirection(Vector3.Up()).scale(0.7)), esc: 0.5 }, 450, 'entrada').then(() => t.dispose()));
 }
 
+/** Recuadro «Cómo se calcula»: la fórmula explicada paso a paso (plegable para no ocupar espacio). */
+const guiaPasos = (pasos: string[]) => {
+  const d = el('details', { class: 'pasos', open: '' }, el('summary', {}, 'Cómo se calcula, paso a paso'));
+  d.append(el('ol', { html: pasos.map((p) => `<li>${p}</li>`).join('') }));
+  return d;
+};
+
 function ejercicio(ctx: Contexto, e: Ejercicio, n: number, total: number): Promise<number> {
   const { ui } = ctx;
   return new Promise((resolver) => {
@@ -107,6 +128,7 @@ function ejercicio(ctx: Contexto, e: Ejercicio, n: number, total: number): Promi
       ui.acciones([{ texto: n < total ? 'Siguiente ejercicio' : 'Terminar', icono: 'flecha', alHacer: () => resolver(puntos) }]);
     };
     const etiqueta = `Ejercicio ${n} de ${total} · ${e.lugar}`;
+    if (e.pasos?.length) cont.append(guiaPasos(e.pasos));
     if (e.tipo === 'numero') {
       const input = el('input', { type: 'text', inputmode: 'decimal', 'aria-label': 'Su respuesta', placeholder: 'Su respuesta' }) as HTMLInputElement;
       const comprobar = () => {
@@ -143,14 +165,27 @@ export const matematicas: Actividad = {
   clave: 'Los números le ayudan a defender su marca: con datos claros, el administrador le escucha y el cliente decide mejor.',
   async ejecutar(ctx) {
     let total = 0;
-    let vistaAnterior: [P3, P3] | null = null;
-    for (let i = 0; i < EJERCICIOS.length; i++) {
-      const e = EJERCICIOS[i];
-      if (e.vista !== vistaAnterior) { ctx.ui.ocultarPanel(); await ctx.mundo.ver(e.vista, 1900, { curva: vistaAnterior ? 'grua' : 'arco' }); vistaAnterior = e.vista; }
-      const quitar = e.imagenes ? await mostrarEtiquetas(ctx, e.imagenes) : null;
-      total += await ejercicio(ctx, e, i + 1, EJERCICIOS.length);
-      quitar?.();
-      await espera(250);
+    let vistaAnterior: [P3, P3] | Vista | null = null;
+    // frente a la nevera, la góndola de snacks y el cliente del pasillo tapan el entrepaño: se ocultan mientras tanto
+    const TAPAN = ['STAND_snacks', 'NPC_Cliente_Enojado'];
+    const antes = TAPAN.map((n) => ctx.mundo.nodo(n)?.isEnabled() ?? true);
+    const despejar = (si: boolean) => TAPAN.forEach((n, k) => ctx.mundo.mostrar(n, si ? false : antes[k]));
+    try {
+      for (let i = 0; i < EJERCICIOS.length; i++) {
+        const e = EJERCICIOS[i];
+        despejar(!!e.nevera);
+        if (e.vista !== vistaAnterior) { ctx.ui.ocultarPanel(); await ctx.mundo.ver(e.vista, 1900, { curva: vistaAnterior ? 'grua' : 'arco' }); vistaAnterior = e.vista; }
+        const quitar = e.imagenes ? await mostrarEtiquetas(ctx, e.imagenes) : null;
+        const nevera = e.nevera ? await prepararConteo(ctx) : null;
+        const p = await ejercicio(ctx, e, i + 1, EJERCICIOS.length);
+        nevera?.quitar();
+        // en la nevera, además del cálculo, se reacomoda el entrepaño (cuenta la mitad del puntaje)
+        total += nevera ? (p + await reacomodar(ctx, nevera.cols)) / 2 : p;
+        quitar?.();
+        await espera(250);
+      }
+    } finally {
+      despejar(false);
     }
     return { puntaje: (total / EJERCICIOS.length) * 100, detalle: `${EJERCICIOS.length} ejercicios` };
   },

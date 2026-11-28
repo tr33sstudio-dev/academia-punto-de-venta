@@ -336,6 +336,65 @@ def reducir(j):
         j.modifiers.clear(); old = j.data; j.data = me; bpy.data.meshes.remove(old)
     return t
 
+# 5n) Productos de la nevera de bebidas y helados: se exportan SUELTOS (sin unir ni simplificar).
+#     Comparten malla, asi que en la web son instancias (pesan poco). Antes se unian y se reducian
+#     y las etiquetas se deformaban. Ademas la actividad de Share of Shelf los cambia de lugar.
+#     Cada uno lleva su marca en la propiedad 'marca' (sale en los extras del glTF).
+NEVERA_COL = 'Nevera_Productos'
+REPETIR_ETIQUETA = {'PROD_vaso_': 3, 'PROD_tarro_': 3}   # la imagen de la caja de helado se repite N veces alrededor del envase
+DECIMAR_DATOS = {'PROD_gatorade_600': 0.5}               # 3.000 caras por botella: se simplifica solo esa malla
+
+def decimar_datos(me, ratio):
+    tmp = bpy.data.objects.new('tmp_decimar', me.copy()); sc.collection.objects.link(tmp)
+    m = tmp.modifiers.new('dec', 'DECIMATE'); m.ratio = ratio
+    bpy.context.view_layer.update()
+    d = bpy.context.evaluated_depsgraph_get()
+    nuevo = bpy.data.meshes.new_from_object(tmp.evaluated_get(d), preserve_all_data_layers=True, depsgraph=d)
+    viejo = tmp.data; bpy.data.objects.remove(tmp, do_unlink=True); bpy.data.meshes.remove(viejo)
+    return nuevo
+
+col_nev = bpy.data.collections.get(NEVERA_COL)
+nevera_objs = []
+if col_nev:
+    datos_listos = {}
+    n_nev = 0
+    for o in list(col_nev.all_objects):
+        if o.type != 'MESH' or o.name not in sc.objects:
+            continue
+        me = o.data
+        if me.name not in datos_listos:
+            for pref, k in REPETIR_ETIQUETA.items():
+                if me.name.startswith(pref):
+                    uv = me.uv_layers.active
+                    idx = {i for i, m in enumerate(me.materials) if m and 'Etiqueta' in m.name}
+                    for p in me.polygons:
+                        if p.material_index in idx:
+                            for li in p.loop_indices:
+                                uv.data[li].uv.x *= k
+            datos_listos[me.name] = decimar_datos(me, DECIMAR_DATOS[me.name]) if me.name in DECIMAR_DATOS else me
+            # Draco no comprime un material cuya UV es constante (tapas con v = 1 en todos los puntos):
+            # se mueve un poquito un punto para que el rango no sea cero.
+            dm = datos_listos[me.name]; uvl = dm.uv_layers.active
+            if uvl:
+                por_mat = {}
+                for p in dm.polygons:
+                    por_mat.setdefault(p.material_index, []).extend(p.loop_indices)
+                for lis in por_mat.values():
+                    for eje in (0, 1):
+                        vals = [uvl.data[li].uv[eje] for li in lis]
+                        if vals and max(vals) - min(vals) < 1e-6:
+                            uvl.data[lis[0]].uv[eje] += 0.002
+        o.data = datos_listos[me.name]
+        propias = [s.material.name for s in o.material_slots if s.link == 'OBJECT' and s.material]
+        marca = propias[0] if propias else me.name
+        for pref in ('TEX_', 'HELADO_', 'PROD_'):
+            if marca.startswith(pref):
+                marca = marca[len(pref):]
+        o['marca'] = marca
+        separados.add(o); nevera_objs.append(o)
+        n_nev += 1
+    print(f'nevera: {n_nev} productos sueltos, {len(datos_listos)} mallas')
+
 # 5a) Grupos de la web: se unen aparte y no entran en el estand
 info_grupos = {}
 en_escena = set(sc.objects)
@@ -420,15 +479,17 @@ common = dict(export_format='GLB', use_selection=True, export_apply=True, export
               export_image_format='WEBP', export_image_quality=82,
               export_draco_mesh_compression_enable=True, export_draco_mesh_compression_level=6)
 
-def export(objs, fname):
+def export(objs, fname, draco=True):
     for o in sc.objects:
         o.select_set(False)
     for o in objs:
         o.select_set(True)
-    bpy.ops.export_scene.gltf(filepath=os.path.join(OUT, fname), **common)
+    bpy.ops.export_scene.gltf(filepath=os.path.join(OUT, fname), **{**common, 'export_draco_mesh_compression_enable': draco})
     print('exportado', fname, round(os.path.getsize(os.path.join(OUT, fname)) / 1048576, 1), 'MB')
 
-export([o for o in sc.objects if o.type == 'MESH' and o not in npc_objs], 'tienda.glb')
+# los productos de la nevera van aparte y sin Draco (el codificador falla con esas mallas sueltas)
+export([o for o in sc.objects if o.type == 'MESH' and o not in npc_objs and o not in nevera_objs], 'tienda.glb')
+export(nevera_objs, 'nevera.glb', draco=False)
 export(npc_objs, 'personajes.glb')
 with open(os.path.join(OUT, 'escena.json'), 'w', encoding='utf-8') as f:
     json.dump({'luces': luces, 'estands': info_estands, 'grupos': info_grupos, 'huecos': huecos}, f, ensure_ascii=False, indent=1)

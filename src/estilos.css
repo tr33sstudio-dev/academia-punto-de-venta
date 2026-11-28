@@ -593,7 +593,7 @@ body.modo-explorar #escena { cursor: grab; }
 
 /* Estand fijo (ya evaluado bien): candado */
 .etiqueta-estand.fijo > div { border-color: var(--exito); background: rgba(6,38,24,.92); }
-.etiqueta-estand.fijo > div::after { content: '🔒'; font-size: .8rem; margin-left: 2px; }
+.etiqueta-estand.fijo > div::after { content: '✓'; font-size: .8rem; margin-left: 2px; }
 /* Lista de razones (planograma, errores) */
 .lista-razones { margin: 4px 0 12px; padding-left: 18px; display: grid; gap: 8px; text-align: left; }
 .lista-razones li { line-height: 1.45; }
@@ -684,3 +684,25 @@ body.modo-explorar .globo-anclado { display: none !important; }
   .extra-planograma .bandeja { order: -1; margin-bottom: 10px; }
   .extra-planograma .bandeja button { min-height: 96px; }
 }
+
+/* Matemáticas: «Cómo se calcula, paso a paso» */
+.pasos { margin: 4px 0 12px; border: 1px solid rgba(255,221,0,.28); background: rgba(255,221,0,.06); border-radius: 12px; padding: 8px 12px; }
+.pasos > summary { cursor: pointer; font-weight: 700; font-size: .86rem; color: var(--marca); list-style: none; }
+.pasos > summary::-webkit-details-marker { display: none; }
+.pasos > summary::before { content: '▸ '; display: inline-block; transition: transform .2s; }
+.pasos[open] > summary::before { transform: rotate(90deg); }
+.pasos ol { margin: 8px 0 2px; padding-left: 20px; display: grid; gap: 6px; font-size: .86rem; line-height: 1.45; color: #E3E9F7; }
+.pasos li b { color: #fff; }
+@media (max-width: 760px) { .pasos ol { font-size: .8rem; } }
+
+/* Share of Shelf en la nevera: números de conteo y estado del reacomodo */
+.cara-ancla { pointer-events: none; width: 0; height: 0; }
+.cara-num { position: absolute; transform: translate(-50%, -100%); min-width: 18px; height: 18px; padding: 0 3px; border-radius: 9px; display: grid; place-items: center; font: 700 10.5px/1 var(--fuente, system-ui); color: #10131a; background: rgba(255,255,255,.92); box-shadow: 0 2px 6px rgba(0,0,0,.35); pointer-events: none; }
+.cara-num--mia { background: var(--marca); color: #1a1400; outline: 2px solid rgba(255,255,255,.9); }
+.cara-num--fuera { background: rgba(120,126,140,.85); color: #fff; min-width: 10px; height: 10px; padding: 0; }
+.sos-estado { display: grid; gap: 8px; padding: 12px 14px; border-radius: 12px; border: 1px solid var(--linea); background: rgba(0,0,0,.25); }
+.sos-estado__fila { display: flex; justify-content: space-between; gap: 10px; font-size: .9rem; }
+.sos-estado__barra { height: 8px; border-radius: 4px; background: rgba(255,255,255,.12); overflow: hidden; }
+.sos-estado__barra span { display: block; height: 100%; background: var(--marca); transition: width .3s; }
+.sos-estado small { color: var(--texto-2, #b9c1d3); }
+@media (max-width: 760px) { .cara-num { min-width: 14px; height: 14px; font-size: 9px; } }

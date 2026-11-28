@@ -31,6 +31,8 @@ const REGLAS: Regla[] = [
 ];
 /** Arreglo inicial desordenado (puntaje bajo, para que haya mucho por mejorar). */
 const INICIAL: Record<string, IdRanura> = { mascotas: 'F1', abarrotes: 'M1', snacks: 'B1', huerta: 'F2', licores: 'M2', cuidado: 'B2' };
+/** Única distribución que cumple todas las reglas (para la pista de «Ayuda»). */
+const SOLUCION: Record<string, IdRanura> = { snacks: 'F1', licores: 'F2', huerta: 'M1', abarrotes: 'M2', mascotas: 'B1', cuidado: 'B2' };
 /** Cómo está la tienda en Blender. */
 const ORIGINAL: Record<string, IdRanura> = { snacks: 'F1', huerta: 'M1', licores: 'B1', mascotas: 'F2', cuidado: 'M2', abarrotes: 'B2' };
 
@@ -117,13 +119,13 @@ export const distribucion: Actividad = {
     Object.assign(en, INICIAL);
 
     let elegido: string | null = null;
-    /** Estands que ya se evaluaron bien: quedan fijos (candado) y solo se mueven los demás. */
-    const bloqueados = new Set<string>();
+    /** Estands que quedaron bien en la última evaluación (solo se marcan en verde: se pueden seguir moviendo,
+     *  porque a veces un estand «bien» ocupa el único lugar posible de otro y hay que cambiarlo). */
+    const bienAntes = new Set<string>();
     const nombre = (id: string) => ISLAS.find((i) => i.id === id)?.nombre ?? id;
     const bienUbicado = (id: string) => REGLAS.filter((r) => r.estands.includes(id) && r.estands[0] === id).every((r) => r.cumple(en))
       && REGLAS.some((r) => r.estands[0] === id);
-    const pintar = () => { for (const [id, e] of Object.entries(estands)) { e.div.classList.toggle('elegido', id === elegido); e.div.classList.toggle('fijo', bloqueados.has(id)); } };
-    const avisarFijo = (id: string) => ui.aviso('info', `${nombre(id)} ya está bien ubicado`, ' Quedó fijo. Mueva solo los estands marcados en rojo.');
+    const pintar = () => { for (const [id, e] of Object.entries(estands)) { e.div.classList.toggle('elegido', id === elegido); e.div.classList.toggle('fijo', bienAntes.has(id)); } };
     /** Al dejar un estand en un buen lugar, la voz explica por qué va ahí. */
     const explicar = (antes: Record<string, boolean>, movidos: string[]) => {
       const nuevo = movidos.find((id) => !antes[id] && bienUbicado(id));
@@ -136,7 +138,6 @@ export const distribucion: Actividad = {
       const b = Object.keys(en).find((k) => en[k] === destino)!;
       const origen = en[a];
       if (b === a) { await animarA(a, origen, 400); return; }
-      if (bloqueados.has(b)) { avisarFijo(b); await animarA(a, origen, 500); return; }
       const antes = Object.fromEntries(Object.keys(en).map((k) => [k, bienUbicado(k)]));
       en[a] = destino; en[b] = origen;
       await Promise.all([animarA(a, destino), animarA(b, origen)]);
@@ -150,7 +151,6 @@ export const distribucion: Actividad = {
       alIniciar: (m) => {
         const id = m?.metadata?.isla as string | undefined;
         if (!id) return false;
-        if (bloqueados.has(id)) { avisarFijo(id); return false; }
         arrastrado = id; elegido = id; pintar();
         return true;
       },
@@ -194,7 +194,12 @@ export const distribucion: Actividad = {
           ui.ayuda(() => {
             const r = REGLAS.find((x) => !x.cumple(en));
             if (!r) { ui.aviso('ok', 'Va muy bien', ' Todas las reglas se cumplen. Toque «Evaluar».'); return; }
-            const m = mundo.resaltar(r.estands.flatMap((id) => estands[id].mallas), 'guia', r.titulo);
+            // pista concreta: un estand fuera de su lugar y con cuál cambiarlo
+            const a = r.estands.find((id) => en[id] !== SOLUCION[id]) ?? Object.keys(SOLUCION).find((id) => en[id] !== SOLUCION[id]);
+            const b = a && Object.keys(en).find((k) => en[k] === SOLUCION[a]);
+            const ids = a && b ? [a, b] : r.estands;
+            const m = mundo.resaltar(ids.flatMap((id) => estands[id].mallas), 'guia', a && b ? `Cambie ${nombre(a)} por ${nombre(b)}` : r.titulo);
+            if (a && b) ui.aviso('info', 'Pista', ` ${r.titulo}: cambie ${nombre(a)} por ${nombre(b)}.`, 5000);
             setTimeout(() => m.dispose(), 4200);
           });
           // tocar dos estands para intercambiar
@@ -203,7 +208,6 @@ export const distribucion: Actividad = {
               const t = await esperarToque({ mundo });
               if (!t?.dato.isla) continue;
               const id = t.dato.isla as string;
-              if (bloqueados.has(id)) { avisarFijo(id); continue; }
               if (!elegido) { elegido = id; pintar(); continue; }
               if (elegido === id) { elegido = null; pintar(); continue; }
               const a = elegido; elegido = null; pintar();
@@ -222,14 +226,15 @@ export const distribucion: Actividad = {
           e.div.classList.toggle('mal', reglasDe.some((r) => !r.cumple(en)));
         }
         pintarReglas(true);
-        // los estands bien ubicados quedan fijos; solo se pueden mover los que fallan
-        for (const id of Object.keys(estands)) if (REGLAS.filter((r) => r.estands.includes(id)).every((r) => r.cumple(en))) bloqueados.add(id);
+        // los bien ubicados se marcan en verde (sin bloquearlos)
+        bienAntes.clear();
+        for (const id of Object.keys(estands)) if (REGLAS.filter((r) => r.estands.includes(id)).every((r) => r.cumple(en))) bienAntes.add(id);
         pintar();
-        const quedan = Object.keys(estands).filter((id) => !bloqueados.has(id)).map(nombre);
+        const quedan = Object.keys(estands).filter((id) => !bienAntes.has(id)).map(nombre);
         const d = await new Promise<string>((fin) => ui.panel({
           icono: p >= 85 ? 'trofeo' : 'mapa', etiqueta: `Resultado · intento ${revisiones}`,
           titulo: p === 100 ? '¡Distribución perfecta!' : p >= 70 ? 'Muy buena distribución' : 'Se puede mejorar',
-          texto: `<span class="puntaje-grande"><b>${p}</b><span>/ 100 puntos</span></span>` + (p < 100 ? `Los estands en <b>verde</b> quedaron fijos. Falta mover: <b>${quedan.join(', ')}</b>.` : ''),
+          texto: `<span class="puntaje-grande"><b>${p}</b><span>/ 100 puntos</span></span>` + (p < 100 ? `Revise: <b>${quedan.join(', ')}</b>. Puede cambiarlos con cualquier estand, también con los que están en <b>verde</b>: a veces el lugar correcto de uno lo ocupa otro que ya cumplía.` : ''),
           extra: lista,
           acciones: p < 100
             ? [{ id: 'mejorar', texto: 'Mover los que faltan', icono: 'repetir', alHacer: () => fin('mejorar') }, { id: 'seguir', texto: 'Terminar así', icono: 'flecha', tipo: 'secundario', alHacer: () => fin('seguir') }]

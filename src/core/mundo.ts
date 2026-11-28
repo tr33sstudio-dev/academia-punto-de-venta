@@ -162,10 +162,12 @@ export class Mundo {
   async cargar(alProgreso: (p: number) => void) {
     let a = 0, b = 0;
     const informar = () => alProgreso(a * 0.95 + b * 0.05);
-    const [tienda, personas, datos] = await Promise.all([
+    const [tienda, personas, datos, nevera] = await Promise.all([
       ImportMeshAsync('modelos/tienda.glb', this.scene, { onProgress: (e) => { if (e.lengthComputable) { a = e.loaded / e.total; informar(); } } }),
       ImportMeshAsync('modelos/personajes.glb', this.scene, { onProgress: (e) => { if (e.lengthComputable) { b = e.loaded / e.total; informar(); } } }),
       fetch('modelos/escena.json').then((r) => r.json() as Promise<DatosEscena>).catch(() => ({ luces: [], estands: {} } as DatosEscena)),
+      // productos de la nevera de bebidas: sueltos (instancias), para que se vean nítidos y se puedan mover
+      ImportMeshAsync('modelos/nevera.glb', this.scene).catch(() => null),
     ]);
     this.estands = datos.estands;
     this.grupos = datos.grupos ?? {};
@@ -174,7 +176,7 @@ export class Mundo {
     // Se suben 6 mm, imperceptible, y el piso queda siempre debajo.
     const raizPersonas = personas.meshes.find((m) => !m.parent);
     if (raizPersonas) { raizPersonas.position.y += 0.006; raizPersonas.computeWorldMatrix(true); }
-    const todas = [...tienda.meshes, ...personas.meshes];
+    const todas = [...tienda.meshes, ...personas.meshes, ...(nevera?.meshes ?? [])];
     for (const m of todas) {
       m.isPickable = false;
       if (!m.name.startsWith('STAND_')) m.freezeWorldMatrix();

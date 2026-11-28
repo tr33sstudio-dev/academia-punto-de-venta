@@ -262,11 +262,14 @@ export const negociacion: Actividad = {
     });
     const quitarGlobo = () => { mundo.scene.onAfterRenderObservable.remove(ajustar); quitarAncla(); };
     const boca = bocaAdmin(ctx);
-    const decir = async (t: string) => {
-      void voz.leer(t, false, { hombre: true });
+    /** Muestra lo que dice don Carlos. Con esperarVoz, no sigue hasta que termina de hablar
+     *  (así la narradora no lo interrumpe al aparecer el panel siguiente). */
+    const decir = async (t: string, esperarVoz = false) => {
+      const hablando = voz.leer(t, false, { hombre: true });
       texto.textContent = '';
       for (let i = 1; i <= t.length; i += 2) { texto.textContent = t.slice(0, i); await espera(14); }
       texto.textContent = t;
+      if (esperarVoz) { await hablando; await espera(300); }
     };
     const RONDAS = conversacion(marca);
     const SEGUNDOS = 20;
@@ -304,7 +307,7 @@ export const negociacion: Actividad = {
           animo = Math.max(0, animo - 15); malas++;
           barra.style.width = `${animo}%`;
           ui.aviso('error', 'Se acabó el tiempo', ' Don Carlos se impacienta. Con un administrador ocupado hay que ser claro y rápido.', 5000);
-          await decir(lineasAdmin(marca).impaciente);
+          await decir(lineasAdmin(marca).impaciente, true);
           continue;
         }
         animo = Math.max(0, Math.min(100, animo + eleccion.puntos));
@@ -315,7 +318,7 @@ export const negociacion: Actividad = {
       }
       const logro = animo >= 70;
       ui.ocultarPanel();
-      await decir(logro ? lineasAdmin(marca).acepta : lineasAdmin(marca).rechaza);
+      await decir(logro ? lineasAdmin(marca).acepta : lineasAdmin(marca).rechaza, true);
       await new Promise<void>((fin) => ui.panel({
         icono: logro ? 'trofeo' : 'chat',
         titulo: logro ? '¡Consiguió el espacio adicional!' : 'No logró el acuerdo esta vez',

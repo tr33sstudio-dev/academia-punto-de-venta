@@ -106,6 +106,7 @@ Qué hace el exportador:
 - **Errores**: 3 productos de frescos no se exportan; la web pone en su lugar un detergente, un chorizo al revés y unos nuggets de lado (entre las papas congeladas del entrepaño de 1,39 m, a la altura de los ojos).
 - **Bolsas de papas y snacks**: el frente y el reverso vienen en una sola imagen y Blender elige la mitad con nodos (Mapping + Mix). El exportador hornea esa elección en las UV, porque la web no entiende esos nodos.
 - Estos nombres están en `WEB_GRUPOS` y `WEB_QUITAR` del script `herramientas/exportar_glb.py`. Si cambia esos productos en Blender, actualice allí los nombres.
+- **Nevera de bebidas y helados** (`Nevera_Productos`): sus productos se exportan **sueltos** en `public/modelos/nevera.glb` (sin Draco, que falla con esas mallas). Comparten malla, así que en la web son instancias y pesan poco; no se simplifican (antes se deformaban las etiquetas) y cada uno lleva su marca (`marca` en los extras). La actividad de Share of Shelf los cambia de lugar. Los vasos y tarros de helado repiten la imagen de la caja 3 veces alrededor para que no se vea estirada, y la botella de Gatorade se simplifica a la mitad.
 - Las colecciones de productos con etiqueta (`Cuidado_Productos`, `Harinas_Productos`, `Surtido_Productos`, `Frescos_Productos`, `Lacteos_Productos`) no se simplifican al exportar.
 ## Atajos de desarrollo
 
