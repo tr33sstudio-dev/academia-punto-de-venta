@@ -40,3 +40,16 @@ export function clave(texto, cfg, voz = cfg.voz) {
   for (let i = 0; i < t.length; i++) { const c = t.charCodeAt(i); h1 = Math.imul(h1 ^ c, 16777619); h2 = Math.imul(h2 ^ c, 2246822519); }
   return ((h1 >>> 0).toString(36) + (h2 >>> 0).toString(36)).slice(0, 14);
 }
+
+/**
+ * Identificador de la voz que se usa (entra en la clave del audio).
+ * - proveedor "gemini": voz de Google AI Studio (modelo, voz y estilo); cambiar cualquiera crea audios nuevos.
+ * - si no: voz neural de Microsoft (edge-tts).
+ */
+export function vozEfectiva(cfg, hombre = false) {
+  if (cfg.proveedor === 'gemini' && cfg.gemini) {
+    const g = cfg.gemini;
+    return hombre ? `gemini:${g.modelo}:${g.vozHombre ?? g.voz}:${g.estiloHombre ?? g.estilo ?? ''}` : `gemini:${g.modelo}:${g.voz}:${g.estilo ?? ''}`;
+  }
+  return hombre ? (cfg.vozHombre ?? cfg.voz) : cfg.voz;
+}

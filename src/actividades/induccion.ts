@@ -3,6 +3,7 @@ import { esperarToque, espera } from './tipos';
 import { VISTAS, ZONAS } from '../datos/tienda';
 import { ES_PC } from '../core/mundo';
 import { voz } from '../ui/voz';
+import type { Avatar } from '../ui/avatar';
 
 /** Paso 1: aprender a usar la herramienta (tocar objetos, mover la cámara y usar los botones). Zona: cajas. */
 export const induccion: Actividad = {
@@ -74,7 +75,12 @@ export const induccion: Actividad = {
     for (let i = 0; i < botones.length; i++) {
       const b = botones[i];
       const objetivo = chips.find((c) => b.txt.test(c.textContent ?? '') || b.txt.test(c.getAttribute('title') ?? ''));
-      const quitar = objetivo ? ui.señalar(objetivo, `<b>${b.titulo}</b>: ${b.texto.replace(/<\/?b>/g, '')}`) : () => {};
+      // en celular, los botones secundarios están dentro de «Más»: se señala ese botón
+      const visible = objetivo && objetivo.getBoundingClientRect().width > 0;
+      const mas = document.querySelector('.barra .chip-btn--mas');
+      const destino = visible ? objetivo : mas;
+      const nota = visible ? '' : ' (está dentro del botón «Más»)';
+      const quitar = destino ? ui.señalar(destino, `<b>${b.titulo}</b>${nota}: ${b.texto.replace(/<\/?b>/g, '')}`) : () => {};
       await new Promise<void>((fin) => ui.panel({
         icono: 'ayuda', etiqueta: `Sus herramientas · ${i + 1} de ${botones.length}`,
         titulo: `El botón «${b.titulo}»`, texto: b.texto + ' Mire el cursor amarillo arriba: le señala dónde está.',
@@ -163,27 +169,27 @@ export const recorrido: Actividad = {
       snacks: 'papas y snacks', licores: 'vinos, yogures y jugos', whisky: 'whisky y licores',
     };
     // Banco de clientes: cada vez salen 4 al azar, con frases distintas
-    const banco: { quien: string; dice: string; estand: string; por: string }[] = [
-      { quien: 'Señora con su hija', dice: '¡Buenas! La niña quiere un helado de chocolate, ¿dónde los encuentro?', estand: 'neveras', por: 'Los helados necesitan frío: están en las neveras de bebidas y helados.' },
-      { quien: 'Don Jorge', dice: 'Vengo por una libra de carne molida para el almuerzo.', estand: 'carnes', por: 'La carne fresca va en las neveras de carne, al fondo: es un producto de destino.' },
-      { quien: 'Estudiante apurado', dice: 'Disculpe, ¿tiene papas a la francesa congeladas?', estand: 'refrigerados', por: 'Lo congelado está en el estand de frescos y congelados, no con los snacks.' },
-      { quien: 'Señora Marta', dice: 'Necesito leche y un yogur para el desayuno.', estand: 'lacteos', por: 'Leches y yogures en nevera están en la despensa.' },
-      { quien: 'Joven', dice: 'Busco una crema para las manos, ¿por dónde queda?', estand: 'cuidado', por: 'Cremas, belleza y uñas son de cuidado personal, en la góndola de la izquierda.' },
-      { quien: 'Señor con afán', dice: 'Una bolsa de papas fritas para el partido, ¡rápido!', estand: 'snacks', por: 'Las papas de paquete son de impulso: están en el estand de papas y snacks.' },
-      { quien: 'Cliente de celebración', dice: 'Quiero una botella de whisky para regalar.', estand: 'whisky', por: 'El whisky es de alto valor: tiene su propio estand, donde el personal lo cuida.' },
-      { quien: 'Abuelo', dice: 'Mijo, ¿dónde está el pan fresquito?', estand: 'panaderia', por: 'El pan es producto de destino: va al fondo, en la panadería.' },
-      { quien: 'Señora con canasta', dice: 'Necesito tomates, cebolla y unos bananos.', estand: 'huerta', por: 'Frutas y verduras están en la huerta, cerca de la entrada.' },
-      { quien: 'Muchacha', dice: '¿Dónde consigo arroz y aceite?', estand: 'abarrotes', por: 'Arroz, aceites y pastas son abarrotes: la góndola de la derecha.' },
-      { quien: 'Pareja', dice: 'Buscamos un vino tinto para la cena.', estand: 'licores', por: 'Los vinos están en la isla de vinos, con yogures y jugos del otro lado.' },
-      { quien: 'Señor con perro', dice: 'Se me acabó la comida del perro, ¿dónde la tienen?', estand: 'mascotas', por: 'El alimento de mascotas tiene su propio espacio natural.' },
+    const banco: { quien: string; av: Avatar; dice: string; estand: string; por: string }[] = [
+      { quien: 'Señora con su hija', av: { peinado: 'largo', pelo: '#5A3A22', ropa: '#E2533F' }, dice: '¡Buenas! La niña quiere un helado de chocolate, ¿dónde los encuentro?', estand: 'neveras', por: 'Los helados necesitan frío: están en las neveras de bebidas y helados.' },
+      { quien: 'Don Jorge', av: { peinado: 'corto', pelo: '#6B6B6B', bigote: true, piel: '#C98E66', ropa: '#3D7A4F' }, dice: 'Vengo por una libra de carne molida para el almuerzo.', estand: 'carnes', por: 'La carne fresca va en las neveras de carne, al fondo: es un producto de destino.' },
+      { quien: 'Estudiante apurado', av: { peinado: 'gorra', piel: '#D9A27B', ropa: '#2F6FDB' }, dice: 'Disculpe, ¿tiene papas a la francesa congeladas?', estand: 'refrigerados', por: 'Lo congelado está en el estand de frescos y congelados, no con los snacks.' },
+      { quien: 'Señora Marta', av: { peinado: 'mono', pelo: '#D9D9D9', gafas: true, piel: '#EBC2A0', ropa: '#8E4FB8' }, dice: 'Necesito leche y un yogur para el desayuno.', estand: 'lacteos', por: 'Leches y yogures en nevera están en la despensa.' },
+      { quien: 'Joven', av: { peinado: 'largo', pelo: '#1E1410', piel: '#B57A55', ropa: '#E58A2B' }, dice: 'Busco una crema para las manos, ¿por dónde queda?', estand: 'cuidado', por: 'Cremas, belleza y uñas son de cuidado personal, en la góndola de la izquierda.' },
+      { quien: 'Señor con afán', av: { peinado: 'calvo', pelo: '#4A3428', barba: true, piel: '#D4A07A', ropa: '#1F8A8A' }, dice: 'Una bolsa de papas fritas para el partido, ¡rápido!', estand: 'snacks', por: 'Las papas de paquete son de impulso: están en el estand de papas y snacks.' },
+      { quien: 'Cliente de celebración', av: { peinado: 'corto', pelo: '#2A1D16', piel: '#8D5A3B', ropa: '#C8102E' }, dice: 'Quiero una botella de whisky para regalar.', estand: 'whisky', por: 'El whisky es de alto valor: tiene su propio estand, donde el personal lo cuida.' },
+      { quien: 'Abuelo', av: { peinado: 'calvo', pelo: '#E6E6E6', gafas: true, bigote: true, piel: '#E2B08A', ropa: '#7A6A4F' }, dice: 'Mijo, ¿dónde está el pan fresquito?', estand: 'panaderia', por: 'El pan es producto de destino: va al fondo, en la panadería.' },
+      { quien: 'Señora con canasta', av: { peinado: 'mono', pelo: '#3B2A20', piel: '#C68B62', ropa: '#3FA36B' }, dice: 'Necesito tomates, cebolla y unos bananos.', estand: 'huerta', por: 'Frutas y verduras están en la huerta, cerca de la entrada.' },
+      { quien: 'Muchacha', av: { peinado: 'largo', pelo: '#A0522D', piel: '#F0C8A8', ropa: '#D6457A' }, dice: '¿Dónde consigo arroz y aceite?', estand: 'abarrotes', por: 'Arroz, aceites y pastas son abarrotes: la góndola de la derecha.' },
+      { quien: 'Pareja', av: { peinado: 'corto', pelo: '#3B2A20', piel: '#D9A27B', ropa: '#4B4B9E' }, dice: 'Buscamos un vino tinto para la cena.', estand: 'licores', por: 'Los vinos están en la isla de vinos, con yogures y jugos del otro lado.' },
+      { quien: 'Señor con perro', av: { peinado: 'gorra', piel: '#C98E66', barba: true, pelo: '#3B2A20', ropa: '#5B7F2B' }, dice: 'Se me acabó la comida del perro, ¿dónde la tienen?', estand: 'mascotas', por: 'El alimento de mascotas tiene su propio espacio natural.' },
     ];
     const preguntas = banco.map((q) => ({ q, r: Math.random() })).sort((a, b) => a.r - b.r).slice(0, 4).map((x) => x.q);
     const animos = ['¡Correcto!', '¡Así es!', '¡Muy bien!', '¡Exacto!'];
     let aciertos = 0, racha = 0;
     for (let i = 0; i < preguntas.length; i++) {
       const q = preguntas[i];
-      const quitarGlobo = ui.cliente(q.quien, `«${q.dice}»`);
-      ui.panel({ icono: 'chat', etiqueta: `Cliente ${i + 1} de ${preguntas.length}${racha >= 2 ? ` · racha de ${racha}` : ''}`, titulo: `${q.quien} pregunta`, texto: `«${q.dice}»<br>¿A qué estand lo envía? <b>Toque el estand</b> en la vista de arriba.`, leer: false });
+      const quitarGlobo = ui.cliente(q.quien, `«${q.dice}»`, q.av);
+      ui.panel({ icono: 'chat', etiqueta: `Cliente ${i + 1} de ${preguntas.length}${racha >= 2 ? ` · racha de ${racha}` : ''}`, titulo: `${q.quien} pregunta`, texto: '¿A qué estand lo envía? <b>Toque el estand</b> en la vista de arriba. Lea en el globo lo que pide el cliente.', leer: false });
       void voz.leer([q.dice]);
       ui.tarea('Toque el estand al que debe ir el cliente', 'mapa');
       let intentos = 0;

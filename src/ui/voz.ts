@@ -7,12 +7,12 @@
  * - Al cambiar de panel o tocar un botón, la voz se calla de inmediato (nunca se superponen).
  * - No se usa la voz del navegador (suena robótica): si falta un audio, simplemente no se lee.
  */
-import { plano, clave as claveDe } from './textoVoz.js';
+import { plano, clave as claveDe, vozEfectiva, type ConfigVoz } from './textoVoz.js';
 import CONFIG from '../../herramientas/voz.json';
 import { audio } from './sonido';
 
 export interface OpcVoz { /** Voz de hombre (don Carlos, el administrador). */ hombre?: boolean }
-const vozDe = (o?: OpcVoz) => (o?.hombre ? CONFIG.vozHombre ?? CONFIG.voz : CONFIG.voz);
+const vozDe = (o?: OpcVoz) => vozEfectiva(CONFIG as ConfigVoz, !!o?.hombre);
 const clave = (t: string, o?: OpcVoz) => claveDe(t, CONFIG, vozDe(o));
 
 const CLAVE_PREF = 'pdv-voz';

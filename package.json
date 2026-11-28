@@ -8,9 +8,11 @@
     "dev": "vite --host",
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview --host",
-    "voces": "node herramientas/generar_voces.mjs"
+    "voces": "node herramientas/generar_voces.mjs",
+    "estudio-voces": "node herramientas/estudio_voces.mjs"
   },
   "devDependencies": {
+    "@breezystack/lamejs": "^1.2.7",
     "typescript": "^7.0.2",
     "vite": "^8.4.0"
   },

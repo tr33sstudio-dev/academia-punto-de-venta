@@ -4,3 +4,5 @@ dist
 muestras_voz
 .claude/
 __pycache__/
+herramientas/.gemini-key
+.env

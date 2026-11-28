@@ -40,6 +40,17 @@ Experiencia web de formación para mercaderistas: una tienda en 3D con una ruta 
 
 ## Voz neural
 
+### Voces con Gemini (Google AI Studio) — recomendado
+1. Cree una clave en **aistudio.google.com → Get API key**.
+2. Abra el estudio de voces con `npm run estudio-voces` (se abre en http://localhost:5180) y pegue la clave. Se guarda solo en `herramientas/.gemini-key`, que está en `.gitignore` y nunca se publica.
+3. Escuche muestras con distintas voces y estilos para la **narradora** y para **don Carlos**. Con «Buscar voces por acento» puede añadir voces de la biblioteca extendida (por ejemplo `es-CO`).
+4. Toque **«Guardar y usar Gemini»** y luego **«Generar los audios que faltan»** (también funciona `npm run voces`).
+5. Suba la carpeta `public/voz` al repositorio para que la página publicada tenga las voces nuevas.
+- Mientras no se generen los audios de Gemini, la experiencia sigue con la voz anterior (edge-tts): el campo `proveedor` de `herramientas/voz.json` decide cuál se usa.
+- El generador espera y reintenta si la API pide bajar el ritmo (límite de uso de la cuenta gratuita).
+
+### Voz anterior (edge-tts)
+
 - Cada frase es un audio MP3 de voz neural de Microsoft (edge-tts), guardado en `public/voz/`.
 - **Generar todas las voces de una vez** (después de cambiar textos o la voz): `npm run voces`. Genera solo las que faltan.
 - La voz y la velocidad están en `herramientas/voz.json`: narradora `es-CO-SalomeNeural` y, para don Carlos (el administrador de la negociación), `vozHombre: es-CO-GonzaloNeural`. Sus frases están en `src/datos/dialogosAdmin.js` (para cada marca). Se usan voces nativas de Colombia porque las «multilingües» (Ava) leían frases cortas en inglés o francés (comprobado transcribiendo los audios).

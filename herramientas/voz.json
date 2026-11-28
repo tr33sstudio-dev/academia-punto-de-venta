@@ -1,5 +1,13 @@
 {
+  "proveedor": "edge",
   "voz": "es-CO-SalomeNeural",
   "vozHombre": "es-CO-GonzaloNeural",
-  "velocidad": "-4%"
+  "velocidad": "-4%",
+  "gemini": {
+    "modelo": "gemini-3.8-flash-tts",
+    "voz": "Kore",
+    "estilo": "Voz femenina natural, cálida y cercana, en español latinoamericano neutro, sin acento marcado. Ritmo pausado y claro, como una capacitadora amable que explica paso a paso.",
+    "vozHombre": "Charon",
+    "estiloHombre": "Hombre adulto, administrador de tienda ocupado y algo impaciente, en español latinoamericano neutro. Habla natural, directo y un poco seco."
+  }
 }

@@ -387,9 +387,19 @@ body.modo-cine::before, body.modo-cine::after { height: 9vh; }
 @keyframes capituloSale { to { opacity: 0; transform: translateX(-20px); } }
 @keyframes citaEntra { from { opacity: 0; transform: translateY(20px) scale(.96); filter: blur(6px); } to { opacity: 1; transform: none; filter: none; } }
 
-@media (max-width: 1180px) {
-  .chip-btn .txt { display: none; }
+/* los textos de los botones solo caben en pantallas anchas; si no, quedan los iconos (con su nombre al pasar el mouse) */
+.chip-btn .txt { white-space: nowrap; }
+@media (max-width: 1560px) {
+  .chip-btn:not(.chip-btn--acento) .txt { display: none; }
   .chip-btn { padding: 0 11px; }
+}
+@media (max-width: 1100px) {
+  .chip-btn .txt { display: none; }
+  .barra__empresa { display: none; }
+}
+@media (max-width: 960px) {
+  .barra__textos { display: none; }
+  .barra__marca { padding: 0 5px; }
 }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation-duration: .01ms !important; transition-duration: .01ms !important; } }
 
@@ -570,12 +580,16 @@ body.modo-explorar #escena { cursor: grab; }
 @keyframes senalCursor { 0%, 100% { transform: translate(-4px, 6px); } 50% { transform: translate(-4px, -2px); } }
 
 /* Globo de diálogo de cliente (juego del recorrido) */
-.cliente-globo { position: absolute; right: 24px; top: calc(var(--barra) + 70px); z-index: 32; max-width: min(380px, calc(100vw - 48px)); padding: 14px 16px; border-radius: 18px 18px 4px 18px; animation: tituloEntra .5s cubic-bezier(.2,.8,.2,1); }
+.cliente-globo { position: absolute; left: 24px; bottom: 24px; z-index: 32; display: flex; align-items: flex-end; gap: 14px; width: min(var(--panel-w, 420px), calc(100vw - 48px)); padding: 0; background: none !important; border: 0 !important; box-shadow: none !important; backdrop-filter: none !important; animation: tituloEntra .5s cubic-bezier(.2,.8,.2,1); }
+.cliente-globo__avatar { flex: none; width: 76px; height: 76px; border-radius: 50%; box-shadow: 0 0 0 3px rgba(255,255,255,.9), 0 10px 26px rgba(0,0,0,.45); overflow: hidden; }
+.cliente-globo__avatar svg { width: 100%; height: 100%; display: block; }
+.cliente-globo__cuerpo { position: relative; flex: 1; padding: 14px 16px; border-radius: 18px 18px 18px 4px; background: rgba(14,15,17,.88); border: 1px solid var(--linea-2); backdrop-filter: blur(14px); box-shadow: 0 14px 34px rgba(0,0,0,.45); margin-bottom: 18px; }
+.cliente-globo__cuerpo::before { content: ""; position: absolute; left: -9px; bottom: 10px; width: 14px; height: 14px; background: rgba(14,15,17,.88); border-left: 1px solid var(--linea-2); border-bottom: 1px solid var(--linea-2); transform: rotate(45deg); }
 .cliente-globo__nombre { font-size: .72rem; font-weight: 800; letter-spacing: .14em; text-transform: uppercase; color: var(--marca); margin-bottom: 4px; }
 .cliente-globo__txt { font-size: 1.02rem; font-weight: 700; line-height: 1.4; }
 .cliente-globo--sale { animation: desaparecer .35s ease forwards; }
 .racha { display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px; border-radius: 99px; background: rgba(255,224,0,.12); color: var(--marca); font-weight: 800; font-size: .82rem; }
-@media (max-width: 760px) { .cliente-globo { right: 12px; left: 12px; top: calc(var(--barra) + 120px); } }
+@media (max-width: 760px) { .cliente-globo { left: 10px; right: 10px; width: auto; bottom: auto; top: calc(var(--barra) + 12px); } .cliente-globo__avatar { width: 56px; height: 56px; } .cliente-globo__cuerpo { margin-bottom: 8px; } }
 
 /* Estand fijo (ya evaluado bien): candado */
 .etiqueta-estand.fijo > div { border-color: var(--exito); background: rgba(6,38,24,.92); }
@@ -586,3 +600,49 @@ body.modo-explorar #escena { cursor: grab; }
 .panel .lista-razones { font-size: .9rem; max-height: 30vh; overflow: auto; }
 /* Menú de pruebas (tecla P) */
 .menu-saltos { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 8px; }
+
+/* Negociación: globo anclado sobre la cabeza de don Carlos (se mueve con él, no con la cámara) */
+.dialogo--solo-animo { max-width: 420px; }
+.dialogo--solo-animo .animo { margin: 0; padding: 10px 14px; border-radius: 14px; }
+.globo-anclado { z-index: 20; pointer-events: none; will-change: transform; }
+.globo-anclado .globo { position: absolute; left: 0; bottom: 14px; transform: translateX(-50%); width: min(400px, 78vw); font-size: 1.04rem; border-radius: 22px; box-shadow: 0 14px 40px rgba(0,0,0,.45); }
+.globo-anclado .globo::after { content: ""; position: absolute; left: 50%; bottom: -12px; width: 22px; height: 14px; transform: translateX(-50%); background: inherit; clip-path: polygon(0 0, 100% 0, 50% 100%); backdrop-filter: inherit; }
+@media (max-width: 760px) { .globo-anclado .globo { width: min(320px, 86vw); font-size: .95rem; padding: 12px 14px; } }
+body.modo-explorar .globo-anclado { display: none !important; }
+
+/* ---------- Botón «Más» (celular): agrupa los botones secundarios ---------- */
+.chip-btn--mas { display: none; }
+@media (max-width: 760px) {
+  .barra__acciones { position: relative; }
+  .chip-btn--mas { display: inline-flex; }
+  .barra__acciones .chip-btn--sec { display: none; }
+  .barra__acciones.abierta .chip-btn--sec { display: inline-flex; }
+  .barra__acciones.abierta { flex-wrap: wrap; }
+  .barra__acciones.abierta::after { content: ""; }
+  .barra__acciones.abierta .chip-btn--sec .txt { display: inline; }
+  .barra__acciones.abierta > .chip-btn--sec { position: absolute; right: 4px; width: 190px; justify-content: flex-start; background: rgba(20,21,24,.97); border: 1px solid var(--linea-2); box-shadow: 0 10px 26px rgba(0,0,0,.5); min-height: 44px; }
+  .barra__acciones.abierta > .chip-btn--sec:nth-child(3) { top: calc(100% + 8px); }
+  .barra__acciones.abierta > .chip-btn--sec:nth-child(4) { top: calc(100% + 58px); }
+  .barra__acciones.abierta > .chip-btn--sec:nth-child(5) { top: calc(100% + 108px); }
+  .barra__acciones.abierta > .chip-btn--sec:nth-child(6) { top: calc(100% + 158px); }
+  .barra__acciones.abierta > .chip-btn--sec:nth-child(7) { top: calc(100% + 208px); }
+  .chip-btn[title="Tamaño de letra"], .chip-btn[title="Mi progreso"] { display: none; }
+  .barra__acciones.abierta .chip-btn[title="Tamaño de letra"], .barra__acciones.abierta .chip-btn[title="Mi progreso"] { display: inline-flex; }
+  .barra__paso strong { font-size: .82rem; }
+}
+@media (max-width: 400px) {
+  .barra { left: 6px; right: 6px; gap: 6px; }
+  .barra__marca { display: none; }
+  .chip-btn { padding: 0 8px; }
+}
+@media (max-width: 760px) { .senal-globo { width: calc(100vw - 24px); } }
+
+/* Toques en celular: los contenedores que ocupan mucha pantalla no deben capturar los toques
+   (antes, la columna de avisos cubría casi toda la pantalla y la tienda solo respondía arriba). */
+#ui > .avisos, #ui > .barra, #ui > .tarea, #ui > .cliente-globo { pointer-events: none; }
+.avisos > * { pointer-events: auto; }
+@media (max-width: 760px) { .avisos { bottom: auto; } }
+@media (max-width: 760px) { body:has(.cliente-globo) .tarea { display: none; } }
+.globo-anclado .globo.globo--sin-cola::after { display: none; }
+.dialogo.dialogo--solo-animo { top: auto; bottom: 76px; left: auto; right: 22px; width: 300px; margin: 0; }
+@media (max-width: 760px) { .dialogo.dialogo--solo-animo { top: calc(var(--barra) + 6px); bottom: auto; left: 10px; right: 10px; width: auto; } }

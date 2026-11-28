@@ -241,10 +241,26 @@ export const negociacion: Actividad = {
     let animo = 25;
     const barra = el('span', { style: `width:${animo}%` });
     const texto = el('div', { class: 'globo__texto' });
-    const dialogo = el('div', { class: 'dialogo', 'aria-live': 'polite' },
-      el('div', { class: 'globo vidrio' }, el('div', { class: 'globo__nombre' }, 'Don Carlos · Administrador'), texto),
-      el('div', { class: 'animo' }, el('span', {}, 'Disposición'), el('div', { class: 'animo__barra', role: 'meter', 'aria-label': 'Disposición del administrador' }, barra)));
+    // la barra de disposición queda arriba; el globo de texto va anclado sobre la cabeza de don Carlos
+    const dialogo = el('div', { class: 'dialogo dialogo--solo-animo' },
+      el('div', { class: 'animo vidrio' }, el('span', {}, 'Disposición de don Carlos'), el('div', { class: 'animo__barra', role: 'meter', 'aria-label': 'Disposición del administrador' }, barra)));
     ui.raiz.append(dialogo);
+    const globo = el('div', { class: 'globo-anclado', 'aria-live': 'polite' },
+      el('div', { class: 'globo vidrio' }, el('div', { class: 'globo__nombre' }, 'Don Carlos · Administrador'), texto));
+    const quitarAncla = mundo.anclar(globo, [-9.09, 47.39, 1.98]);
+    // el globo sigue a don Carlos, pero nunca se sale de la pantalla (en los planos cercanos la cabeza queda arriba)
+    const interior = globo.firstElementChild as HTMLElement;
+    const ajustar = mundo.scene.onAfterRenderObservable.add(() => {
+      interior.style.translate = '0 0';
+      const r = interior.getBoundingClientRect();
+      if (!r.width) return;
+      const arriba = (document.querySelector('.barra')?.getBoundingClientRect().bottom ?? 60) + 70;
+      const dx = r.left < 12 ? 12 - r.left : r.right > innerWidth - 12 ? innerWidth - 12 - r.right : 0;
+      const dy = r.top < arriba ? arriba - r.top : 0;
+      interior.style.translate = `${dx}px ${dy}px`;
+      interior.classList.toggle('globo--sin-cola', dy > 0);
+    });
+    const quitarGlobo = () => { mundo.scene.onAfterRenderObservable.remove(ajustar); quitarAncla(); };
     const boca = bocaAdmin(ctx);
     const decir = async (t: string) => {
       void voz.leer(t, false, { hombre: true });
@@ -307,14 +323,14 @@ export const negociacion: Actividad = {
         acciones: [{ texto: logro ? 'Armar el exhibidor' : 'Continuar', icono: 'flecha', alHacer: () => fin() }],
       }));
       if (logro) {
-        dialogo.remove(); ui.ocultarPanel();
+        dialogo.remove(); quitarGlobo(); ui.ocultarPanel();
         boca.dispose();
         mundo.mostrar(NPC.administrador, false);
         armado = await armarExhibidor(ctx, marca);
       }
     } finally {
       boca.dispose();
-      dialogo.remove();
+      dialogo.remove(); quitarGlobo();
       ui.tarea(null);
       mundo.mostrar(NPC.administrador, false);
     }

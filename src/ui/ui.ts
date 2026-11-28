@@ -2,6 +2,7 @@ import { ICONO, type NombreIcono } from './iconos';
 import { MARCA } from '../datos/marca';
 import { voz } from './voz';
 import { sonido } from './sonido';
+import { avatarSVG, type Avatar } from './avatar';
 
 type TipoBoton = 'primario' | 'secundario' | 'fantasma';
 export interface Accion { id?: string; texto: string; tipo?: TipoBoton; icono?: NombreIcono; alHacer?: () => void; desactivado?: boolean }
@@ -138,6 +139,15 @@ export class UI {
     const btnAyuda = ic('ayuda', 'Ayuda', 'chip-btn--acento');
     btnAyuda.onclick = () => (this.ayudaFn ?? alAyuda)();
 
+    // En celular, los botones secundarios se agrupan en «Más» (un menú desplegable) para que nada se solape.
+    for (const b of [btnMusica, btnSfx, btnTexto, btnGlos, btnProg]) b.classList.add('chip-btn--sec');
+    const btnMas = ic('lista', 'Más', 'chip-btn--mas');
+    btnMas.setAttribute('aria-expanded', 'false');
+    const acciones = el('div', { class: 'barra__acciones vidrio' }, btnExpl, btnVoz, btnMusica, btnSfx, btnTexto, btnGlos, btnProg, btnMas, btnAyuda);
+    const cerrarMas = () => { acciones.classList.remove('abierta'); btnMas.setAttribute('aria-expanded', 'false'); };
+    btnMas.onclick = (e) => { e.stopPropagation(); const a = acciones.classList.toggle('abierta'); btnMas.setAttribute('aria-expanded', String(a)); };
+    for (const b of [btnMusica, btnSfx, btnTexto, btnGlos, btnProg]) b.addEventListener('click', () => setTimeout(cerrarMas, 150));
+    document.addEventListener('pointerdown', (e) => { if (!acciones.contains(e.target as Node)) cerrarMas(); });
     this.barra = el('header', { class: 'barra' },
       el('div', { class: 'barra__marca vidrio' },
         el('div', { class: 'barra__logo' }, el('img', { src: MARCA.logo, alt: MARCA.empresa })),
@@ -145,7 +155,7 @@ export class UI {
       el('div', { class: 'barra__progreso vidrio' },
         el('div', { class: 'anillo', 'aria-hidden': 'true', html: '<svg viewBox="0 0 36 36"><circle cx="18" cy="18" r="15.5" class="pista"/><circle cx="18" cy="18" r="15.5" class="valor" pathLength="100"/></svg><span></span>' }),
         el('div', { class: 'barra__paso-cont' }, el('div', { class: 'barra__paso', 'aria-live': 'polite' }), el('div', { class: 'segmentos', 'aria-hidden': 'true' }))),
-      el('div', { class: 'barra__acciones vidrio' }, btnExpl, btnVoz, btnMusica, btnSfx, btnTexto, btnGlos, btnProg, btnAyuda));
+      acciones);
     this.panelEl = el('section', { class: 'panel vidrio', 'aria-live': 'polite' });
     this.panelEl.style.display = 'none';
     this.avisosEl = el('div', { class: 'avisos', 'aria-live': 'assertive' });
@@ -363,8 +373,10 @@ export class UI {
   }
 
   /** Globo de diálogo de un cliente (juego del recorrido). */
-  cliente(nombre: string, texto: string): () => void {
-    const c = el('div', { class: 'cliente-globo vidrio' }, el('div', { class: 'cliente-globo__nombre' }, nombre), el('div', { class: 'cliente-globo__txt' }, texto));
+  cliente(nombre: string, texto: string, avatar?: Avatar): () => void {
+    const cara = el('div', { class: 'cliente-globo__avatar' }); cara.innerHTML = avatarSVG(avatar);
+    const c = el('div', { class: 'cliente-globo vidrio' }, cara,
+      el('div', { class: 'cliente-globo__cuerpo' }, el('div', { class: 'cliente-globo__nombre' }, nombre), el('div', { class: 'cliente-globo__txt' }, texto)));
     this.raiz.append(c);
     return () => { c.classList.add('cliente-globo--sale'); setTimeout(() => c.remove(), 350); };
   }
