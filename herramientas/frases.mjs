@@ -57,6 +57,7 @@ export function recolectarFrases() {
       if (lit.length < 8) continue;
       const crudo = lit.replace(/\\'/g, "'").replace(/\\n/g, ' ');
       if (!/[a-záéíóúñ]{3,}\s+[a-záéíóúñ]{2,}/i.test(crudo)) continue;   // debe parecer una frase
+      if (/__|--|^\.|\d+px|sans-serif|\bvidrio\b|\bspan\b/.test(crudo)) continue;   // clases CSS y fuentes, no son frases
       if (/^[\w./-]+$/.test(crudo) || /[{};=]|=>|\bimport\b|\.png|\.glb|rgba?\(/.test(crudo)) continue;
       const t = plano(crudo);
       if (t.length >= 6) frases.set((hombre ? 'h|' : 'm|') + t, { t, hombre });

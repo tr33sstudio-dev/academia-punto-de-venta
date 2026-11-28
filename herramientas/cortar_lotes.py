@@ -114,7 +114,7 @@ def procesar(modelo, base):
 
 def main():
     carpeta = sys.argv[1]
-    lotes = sorted(glob.glob(os.path.join(carpeta, '*.wav')))
+    lotes = sorted(w for w in glob.glob(os.path.join(carpeta, '*.wav')) if not w.endswith('.hecho.wav'))
     if not lotes:
         print('No hay lotes por cortar'); return
     modelo = WhisperModel('small', device='cpu', compute_type='int8')
