@@ -82,13 +82,35 @@ export class Mundo {
   private glow!: GlowLayer;
   private sombras: ShadowGenerator | null = null;
   private techo: AbstractMesh[] = [];
+  private res = 1;
+  private resMax = 1;
+  private fps = { cuadros: 0, desde: 0 };
+  /** Cada 2 s mira los cuadros por segundo: si va lento baja la resolución; si va sobrado, la sube. */
+  private ajustarResolucion() {
+    const ahora = performance.now();
+    if (!this.fps.desde) { this.fps.desde = ahora; return; }
+    this.fps.cuadros++;
+    const dt = ahora - this.fps.desde;
+    if (dt < 2000) return;
+    const f = (this.fps.cuadros * 1000) / dt;
+    this.fps = { cuadros: 0, desde: ahora };
+    if (document.hidden) return;
+    let r = this.res;
+    if (f < 26 && r > 1) r = Math.max(1, r - 0.25);
+    else if (f > 52 && r < this.resMax) r = Math.min(this.resMax, r + 0.25);
+    if (r !== this.res) { this.res = r; this.engine.setHardwareScalingLevel(1 / r); }
+  }
   private foco = { peso: 0, pesoT: 0, x: 0, y: 0 };
 
   constructor(canvas: HTMLCanvasElement, capaRotulos: HTMLElement) {
     this.capaRotulos = capaRotulos;
     this.engine = new Engine(canvas, CALIDAD !== 'baja', { preserveDrawingBuffer: false, stencil: true, powerPreference: 'high-performance' }, false);
     const dpr = window.devicePixelRatio || 1;
-    this.engine.setHardwareScalingLevel(1 / Math.min(dpr, CALIDAD === 'alta' ? 1.75 : CALIDAD === 'media' ? 1.5 : 1.25));
+    // Resolución: en celular antes se dibujaba a 1,25× (se veía pixelado en pantallas de alta densidad).
+    // Ahora arranca nítida (hasta 2×) y se ajusta sola según la fluidez del equipo (ver ajustarResolucion).
+    this.resMax = Math.min(dpr, CALIDAD === 'alta' ? 1.75 : 2);
+    this.res = this.resMax;
+    this.engine.setHardwareScalingLevel(1 / this.res);
     const scene = (this.scene = new Scene(this.engine));
     scene.useRightHandedSystem = true;
     scene.clearColor = new Color4(0.055, 0.058, 0.066, 1);
@@ -109,7 +131,7 @@ export class Mundo {
     });
     this.controlesLibres(canvas);
 
-    scene.onBeforeRenderObservable.add(() => this.cuadro());
+    scene.onBeforeRenderObservable.add(() => { this.cuadro(); this.ajustarResolucion(); });
     this.engine.runRenderLoop(() => scene.render());
     window.addEventListener('resize', () => { this.engine.resize(); this.ajustarLente(); });
     this.ajustarLente();

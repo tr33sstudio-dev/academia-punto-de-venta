@@ -201,17 +201,29 @@ export class UI {
   panel(o: { titulo: string; texto: string; etiqueta?: string; icono?: NombreIcono; extra?: HTMLElement | null; acciones?: Accion[]; leer?: boolean }) {
     const kicker = el('div', { class: 'panel__etiqueta' });
     kicker.innerHTML = `<i class="tile">${ICONO[o.icono ?? 'mano']}</i><span>${o.etiqueta ?? 'Lo que debe hacer ahora'}</span>`;
+    // En celular: botón para plegar el panel (deja ver la tienda) y texto largo recortado con «Ver más»
+    const plegar = el('button', { type: 'button', class: 'panel__plegar', 'aria-label': 'Plegar o desplegar el panel' });
+    plegar.innerHTML = ICONO.abajo;
+    plegar.onclick = () => { const p = this.panelEl.classList.toggle('panel--plegado'); plegar.innerHTML = ICONO[p ? 'arriba' : 'abajo']; this.alCambiarPanel?.(!p); };
+    kicker.append(plegar);
+    const texto = el('p', { class: 'panel__texto', html: o.texto });
+    const verMas = el('button', { type: 'button', class: 'panel__vermas' }, 'Ver más');
+    verMas.onclick = () => { const a = texto.classList.toggle('abierto'); verMas.textContent = a ? 'Ver menos' : 'Ver más'; };
+    const titulo = el('h2', { class: 'panel__titulo' }, o.titulo);
+    titulo.onclick = () => { if (this.panelEl.classList.contains('panel--plegado')) plegar.click(); };
     const cuerpo = el('div', { class: 'panel__cuerpo' },
       kicker,
-      el('h2', { class: 'panel__titulo' }, o.titulo),
-      el('p', { class: 'panel__texto', html: o.texto }),
+      titulo,
+      texto, verMas,
       el('div', { class: 'panel__estado-cont' }),
       el('div', { class: 'panel__extra' }, o.extra ?? null));
     // al tocar un botón del panel, la voz se calla de inmediato (no se superpone con lo siguiente)
     const acc = el('div', { class: 'panel__acciones' }, ...(o.acciones ?? []).map((a) => boton({ ...a, alHacer: a.alHacer ? () => { voz.callar(); a.alHacer!(); } : undefined })));
     const nuevo = this.panelEl.style.display === 'none';
     this.panelEl.replaceChildren(cuerpo, acc);
+    if (this.panelEl.classList.contains('panel--plegado')) { this.panelEl.classList.remove('panel--plegado'); if (!nuevo) this.alCambiarPanel?.(true); }
     this.panelEl.style.display = '';
+    requestAnimationFrame(() => verMas.classList.toggle('visible', texto.scrollHeight > texto.clientHeight + 4));
     this.panelEl.classList.remove('panel--entra'); void this.panelEl.offsetWidth; this.panelEl.classList.add('panel--entra');
     if (nuevo) this.alCambiarPanel?.(true);
     this.textoActual = [o.titulo, o.texto];

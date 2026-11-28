@@ -122,7 +122,7 @@ export const planograma: Actividad = {
           return b;
         }));
       }
-      const extra = el('div', {}, referencia, el('p', { class: 'referencia__titulo' }, 'Sus productos · arrástrelos o tóquelos'), bandeja);
+      const extra = el('div', { class: 'extra-planograma' }, referencia, el('p', { class: 'referencia__titulo titulo-bandeja' }, 'Sus productos · arrástrelos o tóquelos'), bandeja);
       function mostrarPanel() {
         ui.panel({
           icono: 'caja',

@@ -9,7 +9,7 @@
  */
 import { plano, clave as claveDe, vozEfectiva, type ConfigVoz } from './textoVoz.js';
 import CONFIG from '../../herramientas/voz.json';
-import { audio } from './sonido';
+import { audio, sonido } from './sonido';
 
 export interface OpcVoz { /** Voz de hombre (don Carlos, el administrador). */ hombre?: boolean }
 const vozDe = (o?: OpcVoz) => vozEfectiva(CONFIG as ConfigVoz, !!o?.hombre);
@@ -67,7 +67,9 @@ class Voz {
         this.conectar(a);
         a.currentTime = 0;
         try { await a.play(); } catch { continue; }
+        sonido.atenuar(true);
         await new Promise<void>((fin) => { a.onended = () => fin(); a.onpause = () => fin(); });
+        sonido.atenuar(false);
         if (mio !== this.turno) return;
         await pausa(220);
       }

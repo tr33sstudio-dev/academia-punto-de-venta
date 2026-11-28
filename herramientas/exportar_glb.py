@@ -186,6 +186,62 @@ for mat in bpy.data.materials:
     mat.blend_method = 'BLEND'
     print('vidrio', mat.name)
 
+# 1b3) Bolsas de papas y snacks: una sola imagen trae el frente y el reverso lado a lado, y el material elige
+#      la mitad con nodos (UV -> dos Mapping -> Mix según UV.x > 1,5). glTF no entiende esos nodos y en la web
+#      se veía la imagen entera estirada (y rayas en el reverso). Se "hornea" esa transformación en las UV.
+def _uv_por_nodos(mat):
+    nt = mat.node_tree
+    tex = next((n for n in nt.nodes if n.type == 'TEX_IMAGE' and n.inputs['Vector'].is_linked), None)
+    if not tex:
+        return None
+    mix = tex.inputs['Vector'].links[0].from_node
+    if mix.type != 'MIX':
+        return None
+    entradas = {l.to_socket.identifier: l.from_node for l in nt.links if l.to_node == mix}
+    fac = next((l.from_node for l in nt.links if l.to_node == mix and l.to_socket.name == 'Factor'), None)
+    a = next((l.from_node for l in nt.links if l.to_node == mix and l.to_socket.name == 'A'), None)
+    b = next((l.from_node for l in nt.links if l.to_node == mix and l.to_socket.name == 'B'), None)
+    if not (fac and a and b and fac.type == 'MATH' and a.type == 'MAPPING' and b.type == 'MAPPING'):
+        return None
+    if fac.operation not in ('GREATER_THAN', 'LESS_THAN'):
+        return None
+    umbral = fac.inputs[1].default_value
+    mayor = fac.operation == 'GREATER_THAN'
+    def tr(m):
+        s, t = m.inputs['Scale'].default_value, m.inputs['Location'].default_value
+        return (s[0], s[1], t[0], t[1])
+    ta, tb = tr(a), tr(b)
+    def f(u, v):
+        usa_b = (u > umbral) if mayor else (u < umbral)
+        sx, sy, lx, ly = tb if usa_b else ta
+        return (u * sx + lx, v * sy + ly)
+    return tex, f
+
+uv_hechos = set()
+for mat in bpy.data.materials:
+    if not mat.use_nodes or not mat.node_tree:
+        continue
+    r = _uv_por_nodos(mat)
+    if not r:
+        continue
+    tex, f = r
+    for me in bpy.data.meshes:
+        idx = [i for i, m in enumerate(me.materials) if m == mat]
+        if not idx or not me.uv_layers.active:
+            continue
+        uv = me.uv_layers.active.data
+        for p in me.polygons:
+            if p.material_index in idx and (me.name, p.index) not in uv_hechos:
+                uv_hechos.add((me.name, p.index))
+                for li in p.loop_indices:
+                    uv[li].uv = f(uv[li].uv[0], uv[li].uv[1])
+    # la imagen se lee directo de las UV ya transformadas
+    nt = mat.node_tree
+    for l in list(tex.inputs['Vector'].links):
+        nt.links.remove(l)
+    tex.extension = 'EXTEND'
+    print('uv horneadas', mat.name)
+
 # 1c) Objetos que la web toca por nombre
 separados = set()
 for viejo, nuevo in RENOMBRAR.items():

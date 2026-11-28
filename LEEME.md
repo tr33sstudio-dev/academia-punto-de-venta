@@ -33,7 +33,8 @@ Experiencia web de formación para mercaderistas: una tienda en 3D con una ruta 
 - **Conceptos**: glosario completo de la capacitación, con buscador.
 - **Explorar**: camina libremente por la tienda en cualquier momento (W A S D o flechas, arrastrar para mirar, rueda para avanzar, Shift para ir más rápido; en celular, flechas en pantalla). No atraviesa paredes ni estands. «Volver a la actividad» (o Esc) regresa exactamente a donde estaba.
 - **Voz**: apagada por defecto; se enciende con el botón «Voz».
-- **Música** y **Efectos**: botones de la barra. Música de ambiente suave (encendida por defecto, arranca con el primer toque) y sonidos de acierto, error y transición. Todo se genera con WebAudio (sin archivos), en `src/ui/sonido.ts`.
+- **Música** y **Efectos**: botones de la barra. La música de ambiente es `public/musica/ambiente.mp3` (versión liviana, 96 kbps, del archivo de `Texturas exito/musica`): suena en bucle, baja sola mientras habla la voz y arranca con el primer toque. Los efectos de acierto, error y transición se generan con WebAudio (`src/ui/sonido.ts`).
+- **Celular**: el panel se puede plegar (flecha arriba a la derecha) para ver la tienda, el texto largo se recorta con «Ver más», y la resolución se ajusta sola según la fluidez del equipo (hasta 2×).
 - **Intro**: avanza solo cuando la persona toca «Siguiente» (o Enter / espacio / flecha derecha). «Saltar intro» sigue disponible.
 - **Inducción**: un cursor amarillo señala cada botón real de la barra mientras se explica.
 - **Tecla P** (pruebas): abre un menú para saltar a la intro, a cualquier paso o al certificado.
@@ -103,6 +104,7 @@ Qué hace el exportador:
 - **Planograma**: el arroz del entrepaño 1,39 m de la bahía izquierda (abarrotes, cara sur) se exporta aparte (`GRP_Planograma`) para que la actividad lo retire y la persona lo arme.
 - **Agotados**: 6 bandejas de las neveras de carne no se exportan (son los huecos); su posición queda en `escena.json`.
 - **Errores**: 3 productos de frescos no se exportan; la web pone en su lugar un detergente, un chorizo al revés y unos nuggets de lado (entre las papas congeladas del entrepaño de 1,39 m, a la altura de los ojos).
+- **Bolsas de papas y snacks**: el frente y el reverso vienen en una sola imagen y Blender elige la mitad con nodos (Mapping + Mix). El exportador hornea esa elección en las UV, porque la web no entiende esos nodos.
 - Estos nombres están en `WEB_GRUPOS` y `WEB_QUITAR` del script `herramientas/exportar_glb.py`. Si cambia esos productos en Blender, actualice allí los nombres.
 - Las colecciones de productos con etiqueta (`Cuidado_Productos`, `Harinas_Productos`, `Surtido_Productos`, `Frescos_Productos`, `Lacteos_Productos`) no se simplifican al exportar.
 ## Atajos de desarrollo
