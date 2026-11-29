@@ -520,5 +520,131 @@
   "hombre": false,
   "archivo": "/public/voz/ws8k471lifk81.mp3",
   "modelo": "gemini-3.8-flash-lite-tts"
+ },
+ {
+  "t": "Referencia sin exhibir.",
+  "hombre": false,
+  "archivo": "/public/voz/gz8ui4gyqrpi.mp3",
+  "modelo": "gemini-3.8-flash-lite-tts"
+ },
+ {
+  "t": "Se acabó el tiempo.",
+  "hombre": false,
+  "archivo": "/public/voz/5zwnzqvgkht8.mp3",
+  "modelo": "gemini-3.8-flash-lite-tts"
+ },
+ {
+  "t": "Las que faltaban están en rojo.",
+  "hombre": false,
+  "archivo": "/public/voz/l6mwzv19v5hkh.mp3",
+  "modelo": "gemini-3.8-flash-lite-tts"
+ },
+ {
+  "t": "¡Correcto!",
+  "hombre": false,
+  "archivo": "/public/voz/1ujzqog1vv67ly.mp3",
+  "modelo": "gemini-3.8-flash-lite-tts"
+ },
+ {
+  "t": "Mire la zona señalada: ahí hay un error de exhibición.",
+  "hombre": false,
+  "archivo": "/public/voz/1iaxud12hyzsz.mp3",
+  "modelo": "gemini-3.8-flash-lite-tts"
+ },
+ {
+  "t": "Cambie los dos estands que le marcamos.",
+  "hombre": false,
+  "archivo": "/public/voz/wgiuwhqzmfmr.mp3",
+  "modelo": "gemini-3.8-flash-lite-tts"
+ },
+ {
+  "t": "¡Exacto!",
+  "hombre": false,
+  "archivo": "/public/voz/130hc01uor133.mp3",
+  "modelo": "gemini-3.8-flash-lite-tts"
+ },
+ {
+  "t": "Hay espacios mal armados.",
+  "hombre": false,
+  "archivo": "/public/voz/1f0kluj1xlu6n5.mp3",
+  "modelo": "gemini-3.8-flash-lite-tts"
+ },
+ {
+  "t": "Ordenado y lleno: así se cumple lo negociado.",
+  "hombre": false,
+  "archivo": "/public/voz/162o34pern0iz.mp3",
+  "modelo": "gemini-3.8-flash-lite-tts"
+ },
+ {
+  "t": "¡Excelente!",
+  "hombre": false,
+  "archivo": "/public/voz/1wcshcwyez0gy.mp3",
+  "modelo": "gemini-3.8-flash-lite-tts"
+ },
+ {
+  "t": "Son demasiadas caras.",
+  "hombre": false,
+  "archivo": "/public/voz/1gjklelsxo7dr.mp3",
+  "modelo": "gemini-3.8-flash-lite-tts"
+ },
+ {
+  "t": "El acuerdo es de 6. Toque una de las suyas para devolverla.",
+  "hombre": false,
+  "archivo": "/public/voz/bj7ptq1hwn28s.mp3",
+  "modelo": "gemini-3.8-flash-lite-tts"
+ },
+ {
+  "t": "Big Cola quedó con 6 caras juntas.",
+  "hombre": false,
+  "archivo": "/public/voz/h4cs2jtds1ad.mp3",
+  "modelo": "gemini-3.8-flash-lite-tts"
+ },
+ {
+  "t": "Ese no es.",
+  "hombre": false,
+  "archivo": "/public/voz/1pkuvyj1syq8j9.mp3",
+  "modelo": "gemini-3.8-flash-lite-tts"
+ },
+ {
+  "t": "Contó bien las caras de crema corporal Nivea en ese tramo.",
+  "hombre": false,
+  "archivo": "/public/voz/77nf1la0a9z.mp3",
+  "modelo": "gemini-3.8-flash-lite-tts"
+ },
+ {
+  "t": "Revise de nuevo.",
+  "hombre": false,
+  "archivo": "/public/voz/1suanyd1wtggu3.mp3",
+  "modelo": "gemini-3.8-flash-lite-tts"
+ },
+ {
+  "t": "¡Listo!",
+  "hombre": false,
+  "archivo": "/public/voz/1bdhdia1pcqnd4.mp3",
+  "modelo": "gemini-3.8-flash-lite-tts"
+ },
+ {
+  "t": "¡Felicitaciones!",
+  "hombre": false,
+  "archivo": "/public/voz/6e5r41b5akm7.mp3",
+  "modelo": "gemini-3.8-flash-lite-tts"
+ },
+ {
+  "t": "Ver más",
+  "hombre": false,
+  "archivo": "/public/voz/xnlgofn9kh7x.mp3",
+  "modelo": "gemini-3.8-flash-lite-tts"
+ },
+ {
+  "t": "Big Cola quedó con 6 caras juntas.",
+  "hombre": false,
+  "archivo": "/public/voz/h4cs2jtds1ad.mp3",
+  "modelo": "gemini-3.8-flash-lite-tts"
+ },
+ {
+  "t": "Ver más",
+  "hombre": false,
+  "archivo": "/public/voz/xnlgofn9kh7x.mp3",
+  "modelo": "gemini-3.8-flash-lite-tts"
  }
 ]

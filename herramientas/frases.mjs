@@ -54,9 +54,10 @@ export function recolectarFrases() {
   for (const a of archivos) {
     const hombre = /dialogosAdmin/.test(a);
     for (const lit of literales(readFileSync(a, 'utf8'))) {
-      if (lit.length < 8) continue;
+      if (lit.length < 6) continue;
       const crudo = lit.replace(/\\'/g, "'").replace(/\\n/g, ' ');
-      if (!/[a-záéíóúñ]{3,}\s+[a-záéíóúñ]{2,}/i.test(crudo)) continue;   // debe parecer una frase
+      // debe parecer una frase (o una exclamación de los avisos, como «¡Correcto!»)
+      if (!/[a-záéíóúñ]{3,}\s+[a-záéíóúñ]{2,}/i.test(crudo) && !/^¡[a-záéíóúñ ]{3,}!$/i.test(crudo)) continue;
       // los textos con HTML (negritas, recuadro de fórmula) se revisan sin las etiquetas: el atributo class="…" no es código
       const sinHtml = /<\/?[a-z][^>]*>/i.test(crudo) ? crudo.replace(/<[^>]+>/g, ' ') : crudo;
       if (/__|--|^\.|\d+px|sans-serif|\bvidrio\b|\bspan\b/.test(sinHtml)) continue;   // clases CSS y fuentes, no son frases

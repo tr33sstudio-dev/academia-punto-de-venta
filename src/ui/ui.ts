@@ -116,7 +116,7 @@ export class UI {
     const btnVoz = ic(voz.activa ? 'audio' : 'silencio', voz.activa ? 'Voz activada' : 'Voz apagada', 'chip-btn--voz');
     const pintarVoz = (a: boolean) => { btnVoz.innerHTML = ICONO[a ? 'audio' : 'silencio'] + `<span class="txt">${a ? 'Voz activada' : 'Voz apagada'}</span>`; btnVoz.classList.toggle('activo', a); btnVoz.setAttribute('aria-pressed', String(a)); };
     pintarVoz(voz.activa);
-    btnVoz.onclick = () => { const a = voz.alternar(); pintarVoz(a); if (a) voz.leer(this.textoActual); this.aviso('info', a ? 'Narración activada' : 'Narración apagada', a ? ' Escuchará cada instrucción en voz alta.' : ' Puede activarla cuando quiera.', 2600); };
+    btnVoz.onclick = () => { const a = voz.alternar(); pintarVoz(a); if (a) voz.leer(this.textoActual); this.aviso('info', a ? 'Narración activada' : 'Narración apagada', a ? ' Escuchará cada instrucción en voz alta.' : ' Puede activarla cuando quiera.', 2600, false); };
     voz.alCambiar = pintarVoz;
     const btnTexto = ic('texto', 'Tamaño de letra');
     btnTexto.onclick = () => {
@@ -265,7 +265,12 @@ export class UI {
   }
 
   // ---------- Avisos (notificaciones de vidrio) ----------
-  aviso(tipo: 'ok' | 'error' | 'info', titulo: string, texto = '', ms = 4200) {
+  /**
+   * Aviso de vidrio. También se lee en voz alta (título y texto), para que la persona no tenga que leerlo.
+   * dicho: frases fijas a leer en su lugar (si el aviso tiene datos variables, que no tienen voz grabada),
+   * o false para no leerlo (cuando la actividad ya lo narra por su cuenta). Devuelve cuándo termina de leer.
+   */
+  aviso(tipo: 'ok' | 'error' | 'info', titulo: string, texto = '', ms = 4200, dicho?: string[] | false): Promise<void> {
     if (tipo === 'ok') sonido.acierto(); else if (tipo === 'error') sonido.fallo();
     const ic = tipo === 'ok' ? ICONO.ok : tipo === 'error' ? ICONO.no : ICONO.info;
     const a = el('div', { class: `aviso aviso--${tipo} vidrio`, role: 'status' });
@@ -273,6 +278,9 @@ export class UI {
     this.avisosEl.append(a);
     while (this.avisosEl.children.length > 2) this.avisosEl.firstElementChild?.remove();
     setTimeout(() => { a.classList.add('aviso--sale'); setTimeout(() => a.remove(), 350); }, ms);
+    // solo frases (o exclamaciones como «¡Correcto!»): una palabra suelta como «Pista» no tiene audio grabado
+    const partes = (dicho === false ? [] : dicho ?? [titulo, texto]).map((p) => p.trim()).filter((p) => /\s/.test(p) || /^¡.+!$/.test(p));
+    return partes.length ? voz.leer(partes) : Promise.resolve();
   }
 
   // ---------- Ventanas ----------

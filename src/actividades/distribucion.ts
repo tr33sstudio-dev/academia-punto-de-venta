@@ -133,7 +133,7 @@ export const distribucion: Actividad = {
       const nuevo = movidos.find((id) => !antes[id] && bienUbicado(id));
       if (!nuevo) return;
       const r = REGLAS.find((x) => x.estands[0] === nuevo)!;
-      ui.aviso('ok', `¡Buen lugar para ${nombre(nuevo)}!`, ' ' + r.por, 5200);
+      ui.aviso('ok', `¡Buen lugar para ${nombre(nuevo)}!`, ' ' + r.por, 5200, false);
       void voz.leer(['Buen lugar para este estand.', r.titulo, r.por]);
     };
     const intercambiar = async (a: string, destino: IdRanura) => {
@@ -220,7 +220,7 @@ export const distribucion: Actividad = {
             const b = a && Object.keys(en).find((k) => en[k] === SOLUCION[a]);
             const ids = a && b ? [a, b] : r.estands;
             const m = mundo.resaltar(ids.flatMap((id) => estands[id].mallas), 'guia', a && b ? `Cambie ${nombre(a)} por ${nombre(b)}` : r.titulo);
-            if (a && b) ui.aviso('info', 'Pista', ` ${r.titulo}: cambie ${nombre(a)} por ${nombre(b)}.`, 5000);
+            if (a && b) ui.aviso('info', 'Pista', ` ${r.titulo}: cambie ${nombre(a)} por ${nombre(b)}.`, 5000, [r.titulo, 'Cambie los dos estands que le marcamos.']);
             setTimeout(() => m.dispose(), 4200);
           });
           // tocar dos estands para intercambiar

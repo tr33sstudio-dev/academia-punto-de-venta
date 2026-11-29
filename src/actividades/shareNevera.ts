@@ -184,12 +184,12 @@ export async function reacomodar(ctx: Contexto, cols: Columna[]): Promise<number
       await cambiar(c);
       conteo.pintar(); pintarEstado();
       const k = cuentaMarca(cols);
-      if (k > META) ui.aviso('error', `Son ${k} caras`, ` El acuerdo es de ${META}. Toque una de las suyas para devolverla.`, 4200);
+      if (k > META) ui.aviso('error', `Son ${k} caras`, ` El acuerdo es de ${META}. Toque una de las suyas para devolverla.`, 4200, ['Son demasiadas caras.', 'El acuerdo es de 6. Toque una de las suyas para devolverla.']);
       else if (k === META && !bloqueJunto()) ui.aviso('info', 'Ya tiene las caras, pero separadas', ' Una marca se exhibe en bloque. Devuelva las sueltas y cambie las que están al lado del bloque.', 5200);
       else if (k === META) break;
     }
     ui.tarea(null);
-    ui.aviso('ok', '¡Entrepaño reacomodado!', ` ${NOMBRE_MARCA[MI_MARCA]} quedó con ${META} caras juntas.`, 4000);
+    ui.aviso('ok', '¡Entrepaño reacomodado!', ` ${NOMBRE_MARCA[MI_MARCA]} quedó con ${META} caras juntas.`, 4000, ['¡Entrepaño reacomodado!', 'Big Cola quedó con 6 caras juntas.']);
     await espera(600);
     await new Promise<void>((fin) => ui.panel({
       icono: 'trofeo', etiqueta: 'Práctica · Nevera de bebidas', titulo: 'Así se gana espacio en el lineal',

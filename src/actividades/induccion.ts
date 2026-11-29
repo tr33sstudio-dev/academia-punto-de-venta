@@ -201,7 +201,7 @@ export const recorrido: Actividad = {
         if (t.dato.estand === q.estand) {
           if (intentos === 1) { aciertos++; racha++; } else racha = 0;
           const ok = mundo.resaltar(mundo.estand(q.estand), 'ok', '¡Ahí es!');
-          ui.aviso('ok', racha >= 2 ? `${animos[i % animos.length]} Racha de ${racha}` : animos[i % animos.length], ' ' + q.por, 3600);
+          ui.aviso('ok', racha >= 2 ? `${animos[i % animos.length]} Racha de ${racha}` : animos[i % animos.length], ' ' + q.por, 3600, [animos[i % animos.length], q.por]);
           await espera(1500); ok.dispose();
           break;
         }
@@ -225,7 +225,7 @@ export const recorrido: Actividad = {
     ui.tarea(null);
     await mundo.ver(VISTAS.entrada, 2600, { curva: 'grua', ease: 'cine' });
     mundo.verTecho(true);
-    ui.aviso('ok', `Acertó ${aciertos} de ${preguntas.length} a la primera`, ' Ya conoce el layout de la tienda.', 4200);
+    ui.aviso('ok', `Acertó ${aciertos} de ${preguntas.length} a la primera`, ' Ya conoce el layout de la tienda.', 4200, ['Ya conoce el layout de la tienda.']);
     return { puntaje: 100, detalle: `${aciertos} de ${preguntas.length} a la primera` };
   },
 };

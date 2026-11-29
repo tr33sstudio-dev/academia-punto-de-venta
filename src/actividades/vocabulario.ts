@@ -144,7 +144,7 @@ export const vocabulario: Actividad = {
         if (!t) { ui.aviso('info', 'Toque un objeto del estand', ' Toque directamente sobre el mueble o los productos.'); continue; }
         if (p.acepta(t.dato)) break;
         errores++; fallosPaso++;
-        ui.aviso('error', 'Ese no es', ` Usted tocó ${NOMBRES[t.dato.parte] ?? 'otro objeto'}. ${p.tarea}.`);
+        ui.aviso('error', 'Ese no es', ` Usted tocó ${NOMBRES[t.dato.parte] ?? 'otro objeto'}. ${p.tarea}.`, 4200, ['Ese no es.', p.tarea]);
         if (fallosPaso === 2) { señalar(); ui.aviso('info', 'Le ayudamos', ' Mire el recuadro iluminado.'); }
       }
       (marca as { dispose(): void } | null)?.dispose();
@@ -168,8 +168,8 @@ export const vocabulario: Actividad = {
         const n = aNumero(input.value);
         if (Number.isNaN(n)) { ui.aviso('info', 'Escriba un número', ' Por ejemplo: 5'); return; }
         intentos++;
-        if (n === grupo.length) { ui.aviso('ok', '¡Correcto!', ` Son ${grupo.length} caras de crema corporal Nivea en ese tramo.`); fin(); }
-        else { errores++; ui.aviso('error', 'Revise de nuevo', intentos >= 2 ? ` Son ${grupo.length}: cuente solo los recuadros amarillos de la primera fila.` : ' Cuente uno por uno los recuadros amarillos, solo los del frente.'); if (intentos >= 2) input.value = String(grupo.length); }
+        if (n === grupo.length) { ui.aviso('ok', '¡Correcto!', ` Son ${grupo.length} caras de crema corporal Nivea en ese tramo.`, 4200, ['¡Correcto!', 'Contó bien las caras de crema corporal Nivea en ese tramo.']); fin(); }
+        else { errores++; ui.aviso('error', 'Revise de nuevo', intentos >= 2 ? ` Son ${grupo.length}: cuente solo los recuadros amarillos de la primera fila.` : ' Cuente uno por uno los recuadros amarillos, solo los del frente.', 4200, ['Revise de nuevo.', 'Cuente uno por uno los recuadros amarillos, solo los del frente.']); if (intentos >= 2) input.value = String(grupo.length); }
       };
       ui.panel({
         icono: 'lupa', etiqueta: 'Último ejercicio', titulo: 'Cuente las caras',

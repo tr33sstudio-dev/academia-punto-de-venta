@@ -171,7 +171,7 @@ async function armarExhibidor(ctx: Contexto, marca: Marca): Promise<number> {
     const mal = ranuras.filter((x) => x.cara?.sku !== x.sku);
     if (!mal.length) { fin(); return; }
     marcas = [mundo.resaltar(mal.map((x) => x.cara ? x.cara.unidades[0] : x.malla), 'error', mal.length === 1 ? 'Revise este' : `Revise estos ${mal.length}`)];
-    ui.aviso('error', `Hay ${mal.length} espacio(s) mal`, ' Recuerde: solo su marca (el espacio lo negoció usted), bolsas grandes abajo y pequeñas arriba. Toque un producto para quitarlo.', 6500);
+    ui.aviso('error', `Hay ${mal.length} espacio(s) mal`, ' Recuerde: solo su marca (el espacio lo negoció usted), bolsas grandes abajo y pequeñas arriba. Toque un producto para quitarlo.', 6500, ['Hay espacios mal armados.', 'Recuerde: solo su marca (el espacio lo negoció usted), bolsas grandes abajo y pequeñas arriba. Toque un producto para quitarlo.']);
   };
   const panel = () => {
     ui.panel({ icono: 'caja', etiqueta: 'Exhibición adicional', titulo: `Arme el exhibidor de ${marca.nombre}`,
@@ -205,7 +205,7 @@ async function armarExhibidor(ctx: Contexto, marca: Marca): Promise<number> {
   ui.tarea(null);
   const ok = mundo.resaltar(ranuras.map((x) => x.cara!.unidades[0]), 'ok', '¡Exhibidor listo!');
   ui.ocultarPanel();
-  ui.aviso('ok', '¡Exhibidor listo!', ` Bloque de ${marca.nombre}, ordenado y lleno: así se cumple lo negociado.`, 4000);
+  ui.aviso('ok', '¡Exhibidor listo!', ` Bloque de ${marca.nombre}, ordenado y lleno: así se cumple lo negociado.`, 4000, ['¡Exhibidor listo!', 'Ordenado y lleno: así se cumple lo negociado.']);
   await espera(2600);
   ok.dispose();
   exs.forEach((e) => e.limpiar()); rack.dispose();
@@ -314,8 +314,9 @@ export const negociacion: Actividad = {
         animo = Math.max(0, Math.min(100, animo + eleccion.puntos));
         barra.style.width = `${animo}%`;
         if (eleccion.puntos < 20) malas++;
-        ui.aviso(eleccion.puntos >= 20 ? 'ok' : eleccion.puntos < 0 ? 'error' : 'info', eleccion.puntos >= 20 ? 'Buena respuesta' : eleccion.puntos < 0 ? 'Respuesta poco efectiva' : 'Respuesta aceptable', ' ' + eleccion.criterio, 6000);
-        await espera(1800);
+        const explicado = ui.aviso(eleccion.puntos >= 20 ? 'ok' : eleccion.puntos < 0 ? 'error' : 'info', eleccion.puntos >= 20 ? 'Buena respuesta' : eleccion.puntos < 0 ? 'Respuesta poco efectiva' : 'Respuesta aceptable', ' ' + eleccion.criterio, 6000);
+        // don Carlos responde cuando la narradora termina de explicar (sin cortarla)
+        await Promise.all([espera(1800), Promise.race([explicado, espera(9000)])]);
       }
       const logro = animo >= 70;
       ui.ocultarPanel();

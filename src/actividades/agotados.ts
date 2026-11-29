@@ -83,7 +83,7 @@ export const agotados: Actividad = {
         estado[ref] = 'sin'; pintarReporte();
         reporte.children[ref]?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
         marcas.push(mundo.resaltar([zonas[h]], 'ok', REFERENCIAS[ref]));
-        ui.aviso('ok', 'Referencia sin exhibir', ` ${REFERENCIAS[ref]}: quedó marcada en el reporte.`, 2600);
+        ui.aviso('ok', 'Referencia sin exhibir', ` ${REFERENCIAS[ref]}: quedó marcada en el reporte.`, 2600, ['Referencia sin exhibir.', REFERENCIAS[ref]]);
         actualizar();
       }
     }
@@ -96,8 +96,8 @@ export const agotados: Actividad = {
     zonas.forEach((z, j) => { if (!encontrados.has(j)) { estado[HUECO_A_REF[j]] = 'perdida'; marcas.push(mundo.resaltar([z], 'error')); } });
     REFERENCIAS.forEach((_, i) => { if (estado[i] === '?') estado[i] = 'ok'; });
     pintarReporte();
-    if (hallados < zonas.length) ui.aviso('info', 'Se acabó el tiempo', ` Encontró ${hallados} de ${zonas.length}. Las que faltaban están en rojo.`, 6000);
-    else ui.aviso('ok', '¡Revisó todo el reporte!', ` Le sobraron ${restante} segundos.`, 3500);
+    if (hallados < zonas.length) ui.aviso('info', 'Se acabó el tiempo', ` Encontró ${hallados} de ${zonas.length}. Las que faltaban están en rojo.`, 6000, ['Se acabó el tiempo.', 'Las que faltaban están en rojo.']);
+    else ui.aviso('ok', '¡Revisó todo el reporte!', ` Le sobraron ${restante} segundos.`, 3500, ['¡Revisó todo el reporte!']);
     await espera(1400);
     await mundo.ver(VISTAS.carnes, 1200, { curva: 'arco' });
 

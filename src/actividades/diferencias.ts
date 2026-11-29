@@ -95,7 +95,7 @@ export const diferencias: Actividad = {
       const bb = e.zona.getBoundingInfo().boundingBox;
       void bb;
       marca = mundo.resaltar([e.zona], 'guia', 'Mire aquí');
-      ui.aviso('info', 'Pista', ` En la zona señalada hay un «${e.titulo.toLowerCase()}».`);
+      ui.aviso('info', 'Pista', ` En la zona señalada hay un «${e.titulo.toLowerCase()}».`, 4200, ['Mire la zona señalada: ahí hay un error de exhibición.']);
     });
     while (hallados() < fallas.length) {
       const t = await esperarToque({ mundo });
@@ -108,7 +108,7 @@ export const diferencias: Actividad = {
           'Ahí la exhibición está bien: el empaque mira al pasillo y la etiqueta corresponde.',
           'Eso está correcto. Busque algo que no encaje: otra categoría, un empaque al revés o de lado, o una etiqueta de otro producto.',
         ];
-        ui.aviso('error', 'Aquí está todo bien', ' ' + frases[fallos % frases.length]);
+        ui.aviso('error', 'Aquí está todo bien', ' ' + frases[fallos % frases.length], 4200, false);
         void voz.leer(['Aquí está todo bien.', frases[fallos % frases.length]]);
         continue;
       }
