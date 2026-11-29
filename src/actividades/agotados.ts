@@ -117,7 +117,7 @@ export const agotados: Actividad = {
       const input = el('input', { type: 'text', inputmode: 'decimal', 'aria-label': 'Su respuesta', placeholder: 'Su respuesta' }) as HTMLInputElement;
       const cont2 = el('div', {},
         cajaReporte(),
-        guiaPasos(['Cuente en el reporte las referencias <b>sin exhibir</b> (en rojo): <b>5</b>.', 'Referencias con producto: <b>20 − 5</b>.', 'Divida las referencias con producto entre las revisadas y multiplique por 100: <b>15 ÷ 20 × 100</b>.']),
+        guiaPasos(['Cuente en el reporte las referencias <b>sin exhibir</b> (en rojo): son <b>5</b>.', 'Referencias con producto: <b>20 − 5</b>.', 'Divida las referencias con producto entre las revisadas y multiplique por 100: <b>15 ÷ 20 × 100</b>.']),
         el('div', { class: 'respuesta' }, input, boton({ texto: 'Calculadora', tipo: 'secundario', icono: 'calc', alHacer: () => ui.calculadora((x) => { input.value = x; input.focus(); }) })),
         el('p', { class: 'nota' }, 'Respuesta en %.'));
       const comprobar = () => {

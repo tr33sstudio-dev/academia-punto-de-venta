@@ -93,8 +93,10 @@ def procesar(modelo, base):
         # límites: punto más silencioso entre la frase anterior/siguiente y esta
         prev_fin = tiempos[orden[pos - 1]][1] if pos > 0 else 0
         sig_ini = tiempos[orden[pos + 1]][0] if pos + 1 < len(orden) else len(a) / SR
-        a0 = punto_silencioso(a, int(prev_fin * SR), int(ini * SR)) if pos > 0 else max(0, int((ini - 0.15) * SR))
-        a1 = punto_silencioso(a, int(fin * SR), int(sig_ini * SR)) if pos + 1 < len(orden) else min(len(a), int((fin + 0.4) * SR))
+        # la primera frase del lote empieza al comienzo del audio y la última termina al final
+        # (si Whisper no reconoce la primera o la última palabra, no se corta un pedazo); el silencio se recorta abajo
+        a0 = punto_silencioso(a, int(prev_fin * SR), int(ini * SR)) if pos > 0 else (0 if i == 0 else max(0, int((ini - 0.15) * SR)))
+        a1 = punto_silencioso(a, int(fin * SR), int(sig_ini * SR)) if pos + 1 < len(orden) else (len(a) if i == len(lista) - 1 else min(len(a), int((fin + 0.4) * SR)))
         trozo = a[a0:a1].copy()
         # recorta silencios largos en los bordes y suaviza la entrada/salida
         umbral = max(np.abs(trozo).max() * 0.02, 1e-4) if len(trozo) else 0
