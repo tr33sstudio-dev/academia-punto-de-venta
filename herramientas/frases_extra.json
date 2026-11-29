@@ -1,0 +1,58 @@
+[
+ {
+  "t": "Busque las etiquetas de promoción",
+  "hombre": false
+ },
+ {
+  "t": "Un cliente quiere comprar whisky y le pregunta qué promoción le conviene más. En el estand hay 3 etiquetas de promoción con un obsequio. Tóquelas para leerlas de cerca: cada una dice el precio y cuánto vale el regalo.",
+  "hombre": false
+ },
+ {
+  "t": "Mire la etiqueta de Buchanan's Deluxe 12 años: cuesta 180000 pesos y regala una hielera valorada en 54000 pesos. ¿Qué porcentaje de descuento percibe el cliente? valor del obsequio dividido entre valor de la compra regular por 100",
+  "hombre": false
+ },
+ {
+  "t": "Compare las 3 etiquetas. ¿Cuál le da al cliente el mayor descuento percibido?",
+  "hombre": false
+ },
+ {
+  "t": "¿Cuál promoción conviene más?",
+  "hombre": false
+ },
+ {
+  "t": "El porcentaje manda, no el precio del regalo",
+  "hombre": false
+ },
+ {
+  "t": "Chivas: 26 coma 7 por ciento · Buchanan's: 30 por ciento · Grant's: 35 por ciento. El regalo de Grant's vale menos en pesos, pero frente al precio del whisky es el mayor descuento. Así puede explicarle al cliente qué promoción le conviene.",
+  "hombre": false
+ },
+ {
+  "t": "Revise el reporte en la nevera",
+  "hombre": false
+ },
+ {
+  "t": "Este es el reporte de la tienda: 20 referencias de carne que deben estar exhibidas. Algunas no tienen producto en la nevera. Busque los espacios vacíos y tóquelos: en el reporte se marca qué referencia falta.",
+  "hombre": false
+ },
+ {
+  "t": "Según su reporte, se revisaron 20 referencias y 5 no tenían producto exhibido. ¿Cuál es la disponibilidad en el anaquel? referencias con producto dividido entre referencias revisadas por 100",
+  "hombre": false
+ },
+ {
+  "t": "Revise el resultado.",
+  "hombre": false
+ },
+ {
+  "t": "Los estands en rojo no cumplen una regla. Puede cambiarlos con cualquier estand, también con los que están en verde.",
+  "hombre": false
+ },
+ {
+  "t": "La distribución con todo en verde",
+  "hombre": false
+ },
+ {
+  "t": "Mire cómo quedó: Snacks junto a las cajas, Licores adelante a la vista del personal, La Huerta cerca de la entrada, Abarrotes lejos de la entrada, Mascotas al fondo y Cuidado personal lejos de La Huerta.",
+  "hombre": false
+ }
+]

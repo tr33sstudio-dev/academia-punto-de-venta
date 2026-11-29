@@ -31,6 +31,8 @@ const REGLAS: Regla[] = [
 ];
 /** Arreglo inicial desordenado (puntaje bajo, para que haya mucho por mejorar). */
 const INICIAL: Record<string, IdRanura> = { mascotas: 'F1', abarrotes: 'M1', snacks: 'B1', huerta: 'F2', licores: 'M2', cuidado: 'B2' };
+/** Después de este número de intentos sin 100 puntos, se ofrece ver la solución (la tienda se organiza sola). */
+const INTENTOS_SOLUCION = 3;
 /** Única distribución que cumple todas las reglas (para la pista de «Ayuda»). */
 const SOLUCION: Record<string, IdRanura> = { snacks: 'F1', licores: 'F2', huerta: 'M1', abarrotes: 'M2', mascotas: 'B1', cuidado: 'B2' };
 /** Cómo está la tienda en Blender. */
@@ -180,6 +182,25 @@ export const distribucion: Actividad = {
       }));
     };
     let revisiones = 0, mejor = 0;
+    /** Organiza la tienda sola (la única distribución que cumple todas las reglas) y explica por qué. */
+    const mostrarSolucion = async () => {
+      ui.ocultarPanel();
+      const ids = Object.keys(SOLUCION).filter((id) => estands[id]);
+      await Promise.all(ids.map((id, k) => espera(k * 160).then(() => animarA(id, SOLUCION[id], 1000))));
+      Object.assign(en, SOLUCION);
+      pintarAlfombras('resultado');
+      bienAntes.clear(); ids.forEach((id) => bienAntes.add(id)); pintar();
+      for (const e of Object.values(estands)) { e.div.classList.add('bien'); e.div.classList.remove('mal'); }
+      pintarReglas(true);
+      await new Promise<void>((fin) => ui.panel({
+        icono: 'trofeo', etiqueta: 'Así debe quedar', titulo: 'La distribución con todo en verde',
+        texto: 'Mire cómo quedó: <b>Snacks</b> junto a las cajas, <b>Licores</b> adelante a la vista del personal, <b>La Huerta</b> cerca de la entrada, <b>Abarrotes</b> lejos de la entrada, <b>Mascotas</b> al fondo y <b>Cuidado personal</b> lejos de La Huerta.',
+        extra: lista,
+        acciones: [{ texto: 'Continuar', icono: 'flecha', alHacer: () => fin() }],
+      }));
+      pintarAlfombras('neutro');
+      Object.values(estands).forEach((e) => { e.div.classList.remove('bien', 'mal'); });
+    };
     try {
       for (;;) {
         pintarReglas(false);
@@ -236,12 +257,17 @@ export const distribucion: Actividad = {
           titulo: p === 100 ? '¡Distribución perfecta!' : p >= 70 ? 'Muy buena distribución' : 'Se puede mejorar',
           texto: `<span class="puntaje-grande"><b>${p}</b><span>/ 100 puntos</span></span>` + (p < 100 ? `Revise: <b>${quedan.join(', ')}</b>. Puede cambiarlos con cualquier estand, también con los que están en <b>verde</b>: a veces el lugar correcto de uno lo ocupa otro que ya cumplía.` : ''),
           extra: lista,
-          acciones: p < 100
-            ? [{ id: 'mejorar', texto: 'Mover los que faltan', icono: 'repetir', alHacer: () => fin('mejorar') }, { id: 'seguir', texto: 'Terminar así', icono: 'flecha', tipo: 'secundario', alHacer: () => fin('seguir') }]
-            : [{ id: 'seguir', texto: 'Continuar', icono: 'flecha', alHacer: () => fin('seguir') }],
+          voz: [p === 100 ? '¡Distribución perfecta!' : 'Revise el resultado.', p === 100 ? 'Todas las reglas se cumplen.' : 'Los estands en rojo no cumplen una regla. Puede cambiarlos con cualquier estand, también con los que están en verde.'],
+          acciones: p === 100
+            ? [{ id: 'seguir', texto: 'Continuar', icono: 'flecha', alHacer: () => fin('seguir') }]
+            : revisiones >= INTENTOS_SOLUCION
+              // después de varios intentos, la tienda se organiza sola para que vea cómo queda todo en verde
+              ? [{ id: 'solucion', texto: 'Ver cómo debe quedar', icono: 'ojo', alHacer: () => fin('solucion') }, { id: 'mejorar', texto: 'Intentar otra vez', icono: 'repetir', tipo: 'secundario', alHacer: () => fin('mejorar') }]
+              : [{ id: 'mejorar', texto: 'Mover los que faltan', icono: 'repetir', alHacer: () => fin('mejorar') }, { id: 'seguir', texto: 'Terminar así', icono: 'flecha', tipo: 'secundario', alHacer: () => fin('seguir') }],
         }));
         pintarAlfombras('neutro');
         Object.values(estands).forEach((e) => { e.div.classList.remove('bien', 'mal'); });
+        if (d === 'solucion') { await mostrarSolucion(); break; }
         if (d === 'seguir') break;
       }
     } finally {

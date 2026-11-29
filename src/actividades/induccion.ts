@@ -84,6 +84,7 @@ export const induccion: Actividad = {
       await new Promise<void>((fin) => ui.panel({
         icono: 'ayuda', etiqueta: `Sus herramientas · ${i + 1} de ${botones.length}`,
         titulo: `El botón «${b.titulo}»`, texto: b.texto + ' Mire el cursor amarillo arriba: le señala dónde está.',
+        voz: [b.texto, 'Mire el cursor amarillo arriba: le señala dónde está.'],
         acciones: [{ texto: i < botones.length - 1 ? 'Siguiente botón' : 'Entendido, continuar', icono: 'flecha', alHacer: () => fin() }],
       }));
       quitar();

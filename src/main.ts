@@ -198,6 +198,7 @@ async function bienvenida(): Promise<void> {
       icono: 'info', kicker: 'Su avance está guardado', titulo: `Hola de nuevo${progreso.estado.nombre ? ', ' + progreso.estado.nombre.split(' ')[0] : ''}`,
       html: `<p>Usted va en el <b>paso ${progreso.estado.paso + 1} de ${TOTAL}</b>: «${RUTA[progreso.estado.paso].titulo}».</p><p>¿Desea continuar donde quedó?</p>`,
       acciones: [{ id: 'seguir', texto: 'Sí, continuar', icono: 'flecha' }, { id: 'nuevo', texto: 'Empezar de nuevo', tipo: 'secundario', icono: 'repetir' }],
+      voz: ['Hola de nuevo. Su avance está guardado.', '¿Desea continuar donde quedó?'],
     });
     if (r === 'seguir') return;
     progreso.reiniciar();
@@ -238,7 +239,9 @@ async function ejecutarPaso(ctx: Contexto, i: number): Promise<void> {
       `<div class="caja-explica"><b>Para recordar:</b> ${a.clave}</div>`;
     const acciones = [{ id: 'seguir', texto: i < RUTA.length - 1 ? 'Siguiente paso' : 'Ver mis resultados', icono: 'flecha' as const }];
     if (!a.sinPuntaje) acciones.push({ id: 'repetir', texto: 'Repetir actividad', tipo: 'secundario', icono: 'repetir' } as any);
-    const d = await ui.modal({ icono: a.sinPuntaje ? 'ok' : puntaje >= 80 ? 'trofeo' : 'ok', kicker: a.sinPuntaje ? 'Listo' : 'Actividad completada', titulo: a.sinPuntaje ? '¡Listo!' : a.titulo, html, acciones });
+    const d = await ui.modal({ icono: a.sinPuntaje ? 'ok' : puntaje >= 80 ? 'trofeo' : 'ok', kicker: a.sinPuntaje ? 'Listo' : 'Actividad completada', titulo: a.sinPuntaje ? '¡Listo!' : a.titulo, html, acciones,
+      // (el puntaje cambia: se lee un texto fijo para que tenga voz grabada)
+      voz: [a.sinPuntaje ? '¡Listo!' : 'Actividad completada.', 'Para recordar:', a.clave] });
     if (d !== 'repetir') break;
   }
   progreso.estado.paso = i + 1;
@@ -301,7 +304,7 @@ async function iniciar() {
 
   const ctx: Contexto = { mundo, ui, progreso };
   ui.montar(
-    () => ui.modal({ icono: 'ayuda', kicker: 'Ayuda', titulo: '¿Cómo funciona?', html: `<p>Lea el <b>panel</b>: allí siempre está lo que debe hacer ahora.</p><p>Toque los objetos de la tienda con el dedo o con el mouse.${ES_PC ? ' Arrastre para mirar alrededor y use la rueda para acercarse.' : ''}</p>`, acciones: [{ texto: 'Entendido', icono: 'ok' }] }),
+    () => ui.modal({ icono: 'ayuda', kicker: 'Ayuda', titulo: '¿Cómo funciona?', html: ES_PC ? '<p>Lea el <b>panel</b>: allí siempre está lo que debe hacer ahora.</p><p>Toque los objetos de la tienda con el dedo o con el mouse. Arrastre para mirar alrededor y use la rueda para acercarse.</p>' : '<p>Lea el <b>panel</b>: allí siempre está lo que debe hacer ahora.</p><p>Toque los objetos de la tienda con el dedo o con el mouse.</p>', acciones: [{ texto: 'Entendido', icono: 'ok' }] }),
     () => ui.modal({ icono: 'lista', kicker: progreso.estado.nombre || 'Participante', titulo: 'Mi progreso', contenido: listaPasos(progreso.estado.paso), acciones: [{ texto: 'Cerrar', icono: 'ok' }] }),
     () => ui.glosario(GLOSARIO),
     () => {

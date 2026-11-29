@@ -3,9 +3,11 @@ import { espera } from './tipos';
 import { VISTAS, type P3 } from '../datos/tienda';
 import { urlEtiqueta } from '../core/etiquetas';
 import { el, boton, aNumero } from '../ui/ui';
+import { guiaPasos } from '../ui/pasos';
 import { Vector3, type Mesh } from '@babylonjs/core';
 import type { Vista } from '../core/mundo';
-import { VISTA_ENTREPANO, prepararConteo, reacomodar } from './shareNevera';
+import { VISTA_ENTREPANO, prepararConteo, reacomodar, seccionesNevera } from './shareNevera';
+import { VISTA_WHISKY, prepararPromos } from './whiskyPromo';
 
 interface Ejercicio {
   titulo: string; enunciado: string; imagenes?: string[];
@@ -19,6 +21,8 @@ interface Ejercicio {
   pasos?: string[];
   /** Ejercicio en la nevera de bebidas: números de conteo y, al final, reacomodar el entrepaño. */
   nevera?: boolean;
+  /** Ejercicio en el estand de whisky: etiquetas de promoción para leer y comparar. */
+  whisky?: boolean;
   despues?: (cont: HTMLElement) => void;
 }
 
@@ -69,11 +73,12 @@ const EJERCICIOS: Ejercicio[] = [
     nevera: true,
   },
   {
-    titulo: 'Descuento percibido', vista: VISTAS.whisky, lugar: 'Estand de whisky',
-    enunciado: 'Una promoción dice: «Lleve este whisky de <b>$34.000</b> y reciba un obsequio de <b>$15.000</b>». ¿Qué porcentaje de descuento percibe el cliente? <span class="caja-formula">valor del obsequio ÷ valor de la compra regular × 100</span>',
-    tipo: 'numero', respuesta: (15000 / 34000) * 100, tolerancia: 0.6, unidad: '%',
-    pasos: ['Divida el valor del obsequio entre el precio del producto: <b>15.000 ÷ 34.000</b>.', 'Multiplique el resultado por <b>100</b> para tenerlo en porcentaje.'],
-    solucion: '15.000 ÷ 34.000 × 100 = <b>44,12%</b> de descuento percibido.',
+    titulo: 'Descuento percibido', vista: VISTA_WHISKY, lugar: 'Estand de whisky',
+    enunciado: "Mire la etiqueta de <b>Buchanan's Deluxe 12 años</b>: cuesta <b>$180.000</b> y regala <b>una hielera valorada en $54.000</b>. ¿Qué porcentaje de descuento percibe el cliente? <span class=\"caja-formula\">valor del obsequio ÷ valor de la compra regular × 100</span>",
+    tipo: 'numero', respuesta: 30, tolerancia: 0.3, unidad: '%',
+    pasos: ["Busque en la etiqueta el <b>valor del obsequio</b>: $54.000.", "Busque el <b>precio del whisky</b>: $180.000.", 'Divida y multiplique por 100: <b>54.000 ÷ 180.000 × 100</b>.'],
+    solucion: "54.000 ÷ 180.000 × 100 = <b>30%</b> de descuento percibido. Ahora compare las tres etiquetas del estand.",
+    whisky: true,
   },
   {
     titulo: 'Atención: ¿se puede comparar?', vista: VISTAS.aceites, lugar: 'Abarrotes · aceites',
@@ -107,12 +112,6 @@ async function mostrarEtiquetas(ctx: Contexto, urls: string[]): Promise<() => vo
   return () => tarjetas.forEach((t) => mundo.mover(t, { p: t.position.add(mundo.cam.getDirection(Vector3.Up()).scale(0.7)), esc: 0.5 }, 450, 'entrada').then(() => t.dispose()));
 }
 
-/** Recuadro «Cómo se calcula»: la fórmula explicada paso a paso (plegable para no ocupar espacio). */
-const guiaPasos = (pasos: string[]) => {
-  const d = el('details', { class: 'pasos', open: '' }, el('summary', {}, 'Cómo se calcula, paso a paso'));
-  d.append(el('ol', { html: pasos.map((p) => `<li>${p}</li>`).join('') }));
-  return d;
-};
 
 function ejercicio(ctx: Contexto, e: Ejercicio, n: number, total: number): Promise<number> {
   const { ui } = ctx;
@@ -166,21 +165,25 @@ export const matematicas: Actividad = {
   async ejecutar(ctx) {
     let total = 0;
     let vistaAnterior: [P3, P3] | Vista | null = null;
-    // frente a la nevera, la góndola de snacks y el cliente del pasillo tapan el entrepaño: se ocultan mientras tanto
-    const TAPAN = ['STAND_snacks', 'NPC_Cliente_Enojado'];
+    // frente a la nevera y al whisky, la góndola de snacks y los clientes del pasillo tapan la vista: se ocultan mientras tanto
+    const TAPAN = ['STAND_snacks', 'NPC_Cliente_Enojado', 'NPC_Cliente_Amable', 'NPC_Cliente_Hablador'];
     const antes = TAPAN.map((n) => ctx.mundo.nodo(n)?.isEnabled() ?? true);
     const despejar = (si: boolean) => TAPAN.forEach((n, k) => ctx.mundo.mostrar(n, si ? false : antes[k]));
     try {
       for (let i = 0; i < EJERCICIOS.length; i++) {
         const e = EJERCICIOS[i];
-        despejar(!!e.nevera);
+        despejar(!!(e.nevera || e.whisky));
         if (e.vista !== vistaAnterior) { ctx.ui.ocultarPanel(); await ctx.mundo.ver(e.vista, 1900, { curva: vistaAnterior ? 'grua' : 'arco' }); vistaAnterior = e.vista; }
         const quitar = e.imagenes ? await mostrarEtiquetas(ctx, e.imagenes) : null;
         const nevera = e.nevera ? await prepararConteo(ctx) : null;
-        const p = await ejercicio(ctx, e, i + 1, EJERCICIOS.length);
+        const quitarSecciones = e.nevera ? seccionesNevera(ctx) : null;
+        const whisky = e.whisky ? await prepararPromos(ctx) : null;
+        let p = await ejercicio(ctx, e, i + 1, EJERCICIOS.length);
+        if (whisky) { p = (p + await whisky.comparar()) / 2; whisky.quitar(); }
         nevera?.quitar();
         // en la nevera, además del cálculo, se reacomoda el entrepaño (cuenta la mitad del puntaje)
         total += nevera ? (p + await reacomodar(ctx, nevera.cols)) / 2 : p;
+        quitarSecciones?.();
         quitar?.();
         await espera(250);
       }

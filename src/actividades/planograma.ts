@@ -274,6 +274,7 @@ async function preciosCorrectos({ mundo, ui }: Contexto, ex: Exhibidor): Promise
       titulo: `¿Cuál es la etiqueta de ${p.marca} ${p.contenido}?`,
       texto: `Precio en el sistema: <b>${pesos(p.precio)}</b>. Toque la etiqueta correcta en la pantalla o elíjala aquí.`,
       extra: lista,
+      voz: ['¿Cuál es la etiqueta correcta de este producto?', 'Compare el nombre, el precio en el sistema y el PUM. Toque la etiqueta correcta en la pantalla o elíjala aquí.'],
     });
     ui.tarea('Elija la etiqueta correcta (nombre, precio y PUM)', 'etiqueta');
     ui.ayuda(() => ui.aviso('info', 'Pista', ' Revise tres cosas: que el nombre sea el del producto, que el precio sea igual al del sistema y que tenga el PUM abajo.', 6500));

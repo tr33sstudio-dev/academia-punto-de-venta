@@ -198,7 +198,8 @@ export class UI {
   // ---------- Panel "Lo que debe hacer ahora" ----------
   ladoPanel(lado: 'izquierda' | 'derecha') { this.panelEl.classList.toggle('panel--derecha', lado === 'derecha'); this.alCambiarLado?.(lado === 'derecha'); }
 
-  panel(o: { titulo: string; texto: string; etiqueta?: string; icono?: NombreIcono; extra?: HTMLElement | null; acciones?: Accion[]; leer?: boolean }) {
+  /** voz: frases fijas que se leen en lugar del título y el texto (para textos con datos variables, que no tienen audio grabado). */
+  panel(o: { titulo: string; texto: string; etiqueta?: string; icono?: NombreIcono; extra?: HTMLElement | null; acciones?: Accion[]; leer?: boolean; voz?: string[] }) {
     const kicker = el('div', { class: 'panel__etiqueta' });
     kicker.innerHTML = `<i class="tile">${ICONO[o.icono ?? 'mano']}</i><span>${o.etiqueta ?? 'Lo que debe hacer ahora'}</span>`;
     // En celular: botón para plegar el panel (deja ver la tienda) y texto largo recortado con «Ver más»
@@ -226,7 +227,7 @@ export class UI {
     requestAnimationFrame(() => verMas.classList.toggle('visible', texto.scrollHeight > texto.clientHeight + 4));
     this.panelEl.classList.remove('panel--entra'); void this.panelEl.offsetWidth; this.panelEl.classList.add('panel--entra');
     if (nuevo) this.alCambiarPanel?.(true);
-    this.textoActual = [o.titulo, o.texto];
+    this.textoActual = o.voz ?? [o.titulo, o.texto];
     if (o.leer !== false) this.leer(this.textoActual);
   }
   ocultarPanel() { voz.callar(); this.tarea(null); if (this.panelEl.style.display !== 'none') { this.panelEl.style.display = 'none'; this.alCambiarPanel?.(false); } }
@@ -275,7 +276,7 @@ export class UI {
   }
 
   // ---------- Ventanas ----------
-  modal(o: { titulo: string; html?: string; contenido?: HTMLElement; icono?: 'ok' | 'info' | 'error' | NombreIcono; kicker?: string; acciones: Accion[]; leer?: boolean; ancho?: 'normal' | 'ancho' }): Promise<string> {
+  modal(o: { titulo: string; html?: string; contenido?: HTMLElement; icono?: 'ok' | 'info' | 'error' | NombreIcono; kicker?: string; acciones: Accion[]; leer?: boolean; ancho?: 'normal' | 'ancho'; voz?: string[] }): Promise<string> {
     return new Promise((resolver) => {
       this.avisosEl.replaceChildren();
       const cuerpo = el('div', { class: 'modal__cuerpo' });
@@ -308,7 +309,7 @@ export class UI {
       this.raiz.append(capa);
       sonido.transicion();
       (acc.querySelector('.btn--primario') as HTMLElement | null)?.focus({ preventScroll: true });
-      if (o.leer !== false) this.leer([o.titulo, o.html ?? '']);
+      if (o.leer !== false) this.leer(o.voz ?? [o.titulo, o.html ?? '']);
     });
   }
 

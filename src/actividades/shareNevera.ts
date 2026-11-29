@@ -73,6 +73,17 @@ function marcasConteo(ctx: Pick<Contexto, 'mundo'>, cols: Columna[]) {
   return { quitar: () => tags.forEach((t) => t.quitar()), pintar };
 }
 
+/** Centro (x de Blender) de cada puerta de la nevera, de izquierda a derecha vistas desde el pasillo. */
+const PUERTAS = [-25.0, -26.082, -27.165, -28.233];
+/** Botones para moverse por la nevera: toda, o una puerta de cerca (en celular el zoom no deja ver los lados). */
+export function seccionesNevera(ctx: Pick<Contexto, 'mundo' | 'ui'>): () => void {
+  const { mundo, ui } = ctx;
+  return ui.secciones([
+    { nombre: 'Toda la nevera', ir: () => void mundo.ver(VISTA_ENTREPANO, 900, { curva: 'recta' }) },
+    ...PUERTAS.map((x, i) => ({ nombre: `Puerta ${i + 1}`, ir: () => void mundo.ver({ ojo: [x, 48.15, 0.98], obj: [x, 46.1, 0.6], fov: 0.82 }, 900, { curva: 'recta' }) })),
+  ]);
+}
+
 /** Prepara el ejercicio: números de conteo sobre cada cara del frente. */
 export async function prepararConteo(ctx: Contexto): Promise<{ cols: Columna[]; quitar: () => void }> {
   const cols = columnasEntrepano(ctx);

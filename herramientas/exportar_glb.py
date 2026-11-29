@@ -70,8 +70,9 @@ WEB_GRUPOS = {
 }
 # Productos que se quitan en la web: huecos de la caceria de agotados y lugares donde la web pone errores.
 WEB_QUITAR = {
+    # 5 huecos, uno por referencia del reporte (molida de res, costilla, pernil, chorizo y muslo de pollo)
     'agotados': ['CARNE_t1_m0_r0_L0_3', 'CARNE_t2_m1_r0_L0_1', 'CARNE_t3_m2_r0_L0_4', 'CARNE_t0_m3_r0_L0_2',
-                 'CARNE_t2_m3_r0_L0_0', 'CARNE_t1_m2_r0_L0_2'],
+                 'CARNE_t1_m2_r0_L0_2'],
     'errores': ['FR_carne_res.022', 'FR_chorizo.002', 'FR_papas_congeladas.002'],  # el tercero, a la altura de los ojos (1,39 m)
 }
 

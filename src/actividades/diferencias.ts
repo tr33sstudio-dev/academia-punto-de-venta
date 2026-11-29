@@ -72,6 +72,7 @@ export const diferencias: Actividad = {
       texto: `Este estand tiene <b>${fallas.length} errores</b> de exhibición: un producto fuera de su categoría, un empaque al revés, uno de lado y un precio que no corresponde. <b>Toque cada error</b> para corregirlo. Acérquese con la rueda del mouse o con dos dedos.`,
       extra: lista.children.length ? el('div', {}, el('p', { class: 'referencia__titulo' }, 'Lo que ya encontró'), lista) : null,
       leer,
+      voz: ['Encuentre los errores de este refrigerador.', 'Este estand tiene errores de exhibición: un producto fuera de su categoría, un empaque al revés, uno de lado y un precio que no corresponde. <b>Toque cada error</b> para corregirlo. Acérquese con la rueda del mouse o con dos dedos.'],
     });
     mostrarPanel(true);
     ui.tarea('Busque y toque los errores. Use los botones «Ver» para revisar cada parte', 'lupa');

@@ -1,6 +1,6 @@
 // Frases de la experiencia y generación de su audio (edge-tts o Gemini). Lo usan:
 // herramientas/generar_voces.mjs (npm run voces), el estudio de voces (npm run estudio-voces) y el servidor de Vite.
-import { readFileSync, readdirSync, statSync, writeFileSync } from 'node:fs';
+import { existsSync, readFileSync, readdirSync, statSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { spawn } from 'node:child_process';
 import { plano, clave, vozEfectiva } from '../src/ui/textoVoz.js';
@@ -66,6 +66,9 @@ export function recolectarFrases() {
     }
   }
   for (const crudo of todasLasLineasAdmin()) { const t = plano(crudo); frases.set('h|' + t, { t, hombre: true }); }
+  // frases con datos variables que se oyeron en la app sin audio (las anota el servidor de desarrollo)
+  const extra = join(RAIZ, 'herramientas/frases_extra.json');
+  if (existsSync(extra)) for (const f of JSON.parse(readFileSync(extra, 'utf8'))) frases.set((f.hombre ? 'h|' : 'm|') + f.t, { t: f.t, hombre: !!f.hombre });
   return [...frases.values()];
 }
 

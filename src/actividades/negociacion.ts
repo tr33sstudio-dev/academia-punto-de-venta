@@ -177,7 +177,8 @@ async function armarExhibidor(ctx: Contexto, marca: Marca): Promise<number> {
     ui.panel({ icono: 'caja', etiqueta: 'Exhibición adicional', titulo: `Arme el exhibidor de ${marca.nombre}`,
       texto: `Usted consiguió el espacio. Ahora cumpla lo que prometió: <b>solo productos ${marca.nombre}</b> (el espacio es de su marca), <b>bolsas grandes abajo</b> (pesan y el cliente las alcanza fácil) y <b>pequeñas arriba</b>, con todos los espacios llenos.`,
       extra: el('div', {}, el('p', { class: 'referencia__titulo' }, 'Toque un producto y luego un recuadro de luz'), bandeja),
-      acciones: [{ texto: 'Revisar mi exhibidor', icono: 'ok', desactivado: llenas() < ranuras.length, alHacer: revisar }], leer: llenas() === 0 });
+      acciones: [{ texto: 'Revisar mi exhibidor', icono: 'ok', desactivado: llenas() < ranuras.length, alHacer: revisar }], leer: llenas() === 0,
+      voz: ['Arme el exhibidor de su marca.', 'Usted consiguió el espacio. Ahora cumpla lo que prometió: <b>solo productos de su marca</b> (el espacio es de su marca), <b>bolsas grandes abajo</b> (pesan y el cliente las alcanza fácil) y <b>pequeñas arriba</b>, con todos los espacios llenos.'] });
     ui.tarea(llenas() < ranuras.length ? 'Llene cada recuadro de luz del exhibidor' : 'Toque «Revisar mi exhibidor»', 'caja');
     ui.estado(elegido ? `Elegido: ${CATALOGO[elegido].marca} ${CATALOGO[elegido].contenido}` : 'Elija un producto', `${llenas()} de ${ranuras.length}`);
   };

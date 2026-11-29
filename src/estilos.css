@@ -706,3 +706,30 @@ body.modo-explorar .globo-anclado { display: none !important; }
 .sos-estado__barra span { display: block; height: 100%; background: var(--marca); transition: width .3s; }
 .sos-estado small { color: var(--texto-2, #b9c1d3); }
 @media (max-width: 760px) { .cara-num { min-width: 14px; height: 14px; font-size: 9px; } }
+
+/* Disponibilidad (OSA): reporte de referencias al costado */
+.reporte-caja { margin-top: 4px; }
+.reporte { list-style: none; margin: 0; padding: 4px; display: grid; grid-template-columns: 1fr 1fr; gap: 4px; max-height: 260px; overflow-y: auto; border: 1px solid var(--linea); border-radius: 12px; background: rgba(0,0,0,.25); }
+.reporte__item { display: grid; grid-template-columns: auto 1fr; grid-template-rows: auto auto; column-gap: 6px; align-items: center; padding: 5px 7px; border-radius: 8px; background: rgba(255,255,255,.04); font-size: .76rem; line-height: 1.2; transition: background .3s; }
+.reporte__n { grid-row: span 2; font-weight: 800; color: var(--suave); min-width: 16px; text-align: right; }
+.reporte__nombre { color: #E3E9F7; }
+.reporte__estado { font-size: .66rem; font-weight: 800; letter-spacing: .03em; text-transform: uppercase; color: var(--suave); }
+.reporte__item--sin, .reporte__item--perdida { background: rgba(255,92,76,.18); }
+.reporte__item--sin .reporte__estado, .reporte__item--perdida .reporte__estado { color: #FF8A7E; }
+.reporte__item--ok .reporte__estado { color: #63DBA0; }
+@media (max-width: 760px) { .reporte { max-height: 150px; } .reporte__item { font-size: .7rem; padding: 4px 6px; } }
+
+/* Descuento percibido: etiquetas de promoción («habladores») en el estand de whisky */
+.promo-ancla { width: 0; height: 0; }
+.promo { position: absolute; transform: translate(-50%, 0); width: 118px; display: grid; gap: 1px; padding: 5px 7px 6px; border-radius: 6px; background: #FFE600; color: #1b1400; font: 600 10px/1.2 var(--fuente, system-ui); text-align: center; box-shadow: 0 4px 14px rgba(0,0,0,.45); border: 2px solid #E30613; }
+.promo__cinta { background: #E30613; color: #fff; font-weight: 900; font-size: 8.5px; letter-spacing: .08em; text-transform: uppercase; border-radius: 3px; padding: 1px 0; }
+.promo__nombre { font-size: 10px; font-weight: 800; }
+.promo__precio { font-size: 15px; font-weight: 900; }
+.promo__regalo { font-size: 9px; line-height: 1.25; }
+.promo__regalo small { font-size: 9px; font-weight: 800; }
+.promo--tocable { pointer-events: auto; cursor: pointer; animation: promoLatido 1.6s ease-in-out infinite; }
+.promo--vista { animation: none; outline: 3px solid #3DDB96; outline-offset: 2px; }
+@keyframes promoLatido { 0%, 100% { box-shadow: 0 4px 14px rgba(0,0,0,.45), 0 0 0 0 rgba(255,230,0,.7); } 50% { box-shadow: 0 4px 14px rgba(0,0,0,.45), 0 0 0 8px rgba(255,230,0,0); } }
+.promos-vistas { display: grid; grid-template-columns: repeat(auto-fill, minmax(118px, 1fr)); gap: 8px; }
+.promo--grande { position: static; transform: none; width: auto; }
+@media (max-width: 760px) { .promo { width: 96px; font-size: 9px; } .promo__precio { font-size: 13px; } .promos-vistas { grid-template-columns: repeat(3, 1fr); } }
