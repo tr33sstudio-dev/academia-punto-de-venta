@@ -109,7 +109,45 @@ def procesar(modelo, base):
     for i in range(len(lista)):
         if i not in tiempos:
             mal.append(lista[i]['t'])
+    # Respaldo para frases cortas (nombres, etiquetas) que Whisper no ubica: si el lote tiene tantos
+    # tramos de voz separados por pausas como frases, cada tramo es una frase, en orden.
+    if mal:
+        # la pausa entre frases dura ~0,7 s; se prueba con varios umbrales hasta que el número de tramos coincida
+        tramos = next((t for p in (0.6, 0.7, 0.5, 0.8) if len(t := tramos_de_voz(a, pausa_min=p)) == len(lista)), tramos_de_voz(a))
+        if len(tramos) == len(lista):
+            for i, f in enumerate(lista):
+                if f['t'] in mal:
+                    t0, t1 = tramos[i]
+                    trozo = a[max(0, t0 - int(0.06 * SR)): min(len(a), t1 + int(0.12 * SR))].copy()
+                    k = min(len(trozo) // 4, int(0.012 * SR))
+                    if k > 0:
+                        trozo[:k] *= np.linspace(0, 1, k); trozo[-k:] *= np.linspace(1, 0, k)
+                    guardar_mp3(trozo, f['archivo'])
+                    ok += 1
+            mal = []
+        else:
+            print(f'  (respaldo por pausas: {len(tramos)} tramos para {len(lista)} frases, no coincide)')
     return ok, mal
+
+
+def tramos_de_voz(a, pausa_min=0.45, voz_min=0.12):
+    """Tramos [inicio, fin] (en muestras) con voz, separados por silencios de al menos pausa_min segundos."""
+    v = int(0.02 * SR)
+    n = len(a) // v
+    e = np.sqrt((a[:n * v].reshape(n, v) ** 2).mean(1))
+    umbral = max(e.max() * 0.04, np.percentile(e, 20) * 3, 1e-4)
+    activo = e > umbral
+    tramos, ini, ult = [], None, None
+    for k, s in enumerate(activo):
+        if s:
+            if ini is None:
+                ini = k
+            elif (k - ult) * 0.02 > pausa_min:
+                tramos.append([ini, ult]); ini = k
+            ult = k
+    if ini is not None:
+        tramos.append([ini, ult])
+    return [(i * v, (f + 1) * v) for i, f in tramos if (f - i + 1) * 0.02 >= voz_min]
 
 
 def main():
