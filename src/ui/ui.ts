@@ -336,6 +336,20 @@ export class UI {
     this.alRitmoDeLaVoz(bs);
   }
 
+  // ---------- Game over (se acabó el tiempo en un reto) ----------
+  /** Letrero grande de «Game over». Lee el mensaje y espera a que la persona toque el botón. */
+  gameOver(mensaje: string, boton: string): Promise<void> {
+    return new Promise((fin) => {
+      sonido.fallo();
+      const b = boton ? el('button', { type: 'button', class: 'btn btn--primario' }, el('span', {}, boton)) : null;
+      const capa = el('div', { class: 'game-over', role: 'alertdialog', 'aria-label': 'Game over' },
+        el('div', { class: 'game-over__caja' }, el('p', { class: 'game-over__titulo' }, 'GAME OVER'), el('p', { class: 'game-over__texto' }, mensaje), b));
+      this.raiz.append(capa);
+      void voz.leer([mensaje]);
+      if (b) { this.alRitmoDeLaVoz([b]); b.onclick = () => { capa.classList.add('game-over--sale'); setTimeout(() => capa.remove(), 350); fin(); }; }
+    });
+  }
+
   // ---------- Avisos (notificaciones de vidrio) ----------
   /**
    * Aviso de vidrio. También se lee en voz alta (título y texto), para que la persona no tenga que leerlo.

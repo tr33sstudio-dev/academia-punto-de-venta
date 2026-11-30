@@ -275,17 +275,21 @@ export const negociacion: Actividad = {
     const RONDAS = conversacion(marca);
     const SEGUNDOS = 20;
     let malas = 0, armado = 0;
+    // si se acaba el tiempo: «Game over» y la conversación vuelve a empezar (máximo dos intentos)
+    const INTENTOS = 2;
+    let intento = 1;
     try {
       for (let i = 0; i < RONDAS.length; i++) {
         const ro = RONDAS[i];
         mundo.ver(i % 2 === 0 ? VISTAS.negociacionCerca : VISTAS.negociacion, 1400, { curva: 'recta' });
+        if (intento > 1 && i === 0) ui.aviso('info', 'Segundo intento', ' Responda antes de que se acabe el tiempo.', 3500, false);
         ui.ocultarPanel();
         // la primera vez, el reloj arranca cuando don Carlos termina de hablar
         await decir(ro.dice, !ui.libre);
         await ui.listo();
         const cont = el('div', {});
         const reloj = el('div', { class: 'reloj-resp' }, el('span', {}, `${SEGUNDOS} s`), el('div', { class: 'reloj-resp__barra' }, el('span')));
-        ui.panel({ icono: 'chat', etiqueta: `Conversación · ${i + 1} de ${RONDAS.length}`, titulo: 'Responda rápido', texto: `Don Carlos tiene poco tiempo: elija en <b>${SEGUNDOS} segundos</b> lo que usted le diría para conseguir el espacio para <b>${marca.nombre}</b>.`, extra: el('div', {}, reloj, cont), leer: false });
+        ui.panel({ icono: 'chat', etiqueta: `Conversación · ${i + 1} de ${RONDAS.length}${intento > 1 ? ' · intento 2 de 2' : ''}`, titulo: 'Responda rápido', texto: `Don Carlos tiene poco tiempo: elija en <b>${SEGUNDOS} segundos</b> lo que usted le diría para conseguir el espacio para <b>${marca.nombre}</b>.`, extra: el('div', {}, reloj, cont), leer: false });
         ui.tarea('Elija qué le responde a don Carlos antes de que se acabe el tiempo', 'reloj');
         ui.ayuda(() => ui.aviso('info', 'Pista', ' La mejor respuesta es cordial, usa datos y ofrece algo bueno para la tienda.', 6000));
         const eleccion = await new Promise<Opcion | null>((resolver) => {
@@ -307,11 +311,22 @@ export const negociacion: Actividad = {
         });
         ui.tarea(null);
         if (!eleccion) {
-          animo = Math.max(0, animo - 15); malas++;
-          barra.style.width = `${animo}%`;
-          ui.aviso('error', 'Se acabó el tiempo', ' Don Carlos se impacienta. Con un administrador ocupado hay que ser claro y rápido.', 5000);
+          ui.ocultarPanel();
+          // primero se escucha «Se acabó el tiempo» y don Carlos se impacienta; luego, el letrero de Game over
+          await ui.aviso('error', 'Se acabó el tiempo', ' Don Carlos se impacienta. Con un administrador ocupado hay que ser claro y rápido.', 5000);
           await decir(lineasAdmin(marca).impaciente, true);
-          continue;
+          const quedan = INTENTOS - intento;
+          await ui.gameOver(quedan > 0 ? 'Le queda un intento: la conversación vuelve a empezar.' : 'No quedan más intentos.', quedan > 0 ? 'Intentar de nuevo' : 'Continuar');
+          if (quedan > 0) {
+            // vuelve a empezar la conversación desde el saludo
+            intento++;
+            animo = 25; malas = 0; barra.style.width = `${animo}%`;
+            i = -1;
+            continue;
+          }
+          // sin intentos: la negociación termina sin acuerdo
+          animo = Math.min(animo, 40); malas += RONDAS.length - i; barra.style.width = `${animo}%`;
+          break;
         }
         animo = Math.max(0, Math.min(100, animo + eleccion.puntos));
         barra.style.width = `${animo}%`;

@@ -163,9 +163,28 @@ export const planograma: Actividad = {
           return /1000/.test(puesto) ? RAZON.grandeAntes : RAZON.chicoDespues;
         };
         const razones = mal.map((r) => porQue(r.cara!.sku, ORDEN[r.i]));
+        // Comparación visual: lo que puso y lo que dice el planograma, espacio por espacio (poco texto).
+        const malos = new Set(mal.map((r) => r.i));
+        const celda = (sku: string, i: number, tipo: 'puso' | 'debe') => el('figure', { class: `revision__celda${malos.has(i) ? (tipo === 'puso' ? ' revision__celda--mal' : ' revision__celda--debe') : ''}`, title: nom(sku) },
+          el('img', { src: imagenProducto(sku), alt: nom(sku) }), el('figcaption', {}, el('b', {}, CATALOGO[sku].marca.replace(/^Grupo /, '')), CATALOGO[sku].contenido));
+        // reglas que se rompieron (cortas; la voz lee la explicación completa)
+        const CORTA: Record<string, string> = {
+          [RAZON.bloqueRoa]: '<b>Roa</b> va al final, en su propio bloque: no se mezcla con Diana.',
+          [RAZON.roaEntreDiana]: '<b>Roa</b> va al final, en su propio bloque: no se mezcla con Diana.',
+          [RAZON.grandeAntes]: '<b>Diana</b> va de menor a mayor: primero <b>500 g</b>, luego <b>1000 g</b>.',
+          [RAZON.chicoDespues]: '<b>Diana</b> va de menor a mayor: primero <b>500 g</b>, luego <b>1000 g</b>.',
+        };
+        const reglas = [...new Set(razones.map((t) => CORTA[t]))];
+        const contenido = el('div', { class: 'revision' },
+          el('p', { class: 'revision__rotulo' }, 'Usted puso'),
+          el('div', { class: 'revision__fila' }, ...ranuras.map((r) => celda(r.cara!.sku, r.i, 'puso'))),
+          el('p', { class: 'revision__rotulo' }, 'Planograma'),
+          el('div', { class: 'revision__fila' }, ...ORDEN.map((s, i) => celda(s, i, 'debe'))),
+          el('div', { class: 'revision__reglas' }, ...reglas.map((t) => el('p', { html: t }))),
+          el('p', { class: 'nota' }, 'En la repisa están marcados en rojo: tóquelos para quitarlos.'));
         void ui.modal({
           icono: 'error', kicker: `Revisión ${revisiones}`, titulo: mal.length === 1 ? 'Hay un producto fuera de lugar' : `Hay ${mal.length} productos fuera de lugar`,
-          html: '<ul class="lista-razones">' + mal.map((r, k) => `<li><b>Espacio ${r.i + 1}</b> (desde la izquierda): puso <b>${nom(r.cara!.sku)}</b>, pero va <b>${nom(ORDEN[r.i])}</b>. ${razones[k]}</li>`).join('') + '</ul>Están marcados en rojo en la repisa. Tóquelos para quitarlos y vuelva a ubicarlos.',
+          contenido,
           acciones: [{ texto: 'Corregir', icono: 'flecha' }],
           leer: false,
         });

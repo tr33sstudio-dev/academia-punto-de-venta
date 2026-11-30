@@ -540,7 +540,7 @@ body.modo-cine::before, body.modo-cine::after { height: 9vh; }
 .reloj-resp__barra span { display: block; height: 100%; width: 100%; background: linear-gradient(90deg, var(--error), var(--marca), var(--exito)); transform-origin: left; }
 .reloj-resp--urgente { color: var(--error); animation: latir .6s ease-in-out infinite; }
 @keyframes latir { 50% { opacity: .55; } }
-.elegir-producto { display: grid; grid-template-columns: repeat(auto-fill, minmax(118px, 1fr)); gap: 10px; }
+.elegir-producto { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; }
 .elegir-producto button { display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 10px; border-radius: 14px; border: 1px solid var(--linea-2); background: rgba(255,255,255,.04); color: var(--texto); cursor: pointer; font-weight: 750; font-size: .82rem; text-align: center; }
 .elegir-producto button:hover { border-color: var(--marca); background: rgba(255,224,0,.08); }
 .elegir-producto img { width: 64px; height: 84px; object-fit: contain; }
@@ -721,18 +721,18 @@ body.modo-explorar .globo-anclado { display: none !important; }
 
 /* Descuento percibido: etiquetas de promoción («habladores») en el estand de whisky */
 .promo-ancla { width: 0; height: 0; }
-.promo { position: absolute; transform: translate(-50%, 0); width: 118px; display: grid; gap: 1px; padding: 5px 7px 6px; border-radius: 6px; background: #FFE600; color: #1b1400; font: 600 10px/1.2 var(--fuente, system-ui); text-align: center; box-shadow: 0 4px 14px rgba(0,0,0,.45); border: 2px solid #E30613; }
-.promo__cinta { background: #E30613; color: #fff; font-weight: 900; font-size: 8.5px; letter-spacing: .08em; text-transform: uppercase; border-radius: 3px; padding: 1px 0; }
-.promo__nombre { font-size: 10px; font-weight: 800; }
-.promo__precio { font-size: 15px; font-weight: 900; }
-.promo__regalo { font-size: 9px; line-height: 1.25; }
-.promo__regalo small { font-size: 9px; font-weight: 800; }
+.promo { position: absolute; transform: translate(-50%, 0); width: 164px; display: grid; gap: 2px; padding: 7px 9px 8px; border-radius: 8px; background: #FFE600; color: #1b1400; font: 600 13px/1.25 var(--fuente, system-ui); text-align: center; box-shadow: 0 4px 14px rgba(0,0,0,.45); border: 2px solid #E30613; }
+.promo__cinta { background: #E30613; color: #fff; font-weight: 900; font-size: 11px; letter-spacing: .08em; text-transform: uppercase; border-radius: 3px; padding: 1px 0; }
+.promo__nombre { font-size: 13.5px; font-weight: 800; }
+.promo__precio { font-size: 21px; font-weight: 900; }
+.promo__regalo { font-size: 12px; line-height: 1.25; }
+.promo__regalo small { font-size: 12px; font-weight: 800; }
 .promo--tocable { pointer-events: auto; cursor: pointer; animation: promoLatido 1.6s ease-in-out infinite; }
 .promo--vista { animation: none; outline: 3px solid #3DDB96; outline-offset: 2px; }
 @keyframes promoLatido { 0%, 100% { box-shadow: 0 4px 14px rgba(0,0,0,.45), 0 0 0 0 rgba(255,230,0,.7); } 50% { box-shadow: 0 4px 14px rgba(0,0,0,.45), 0 0 0 8px rgba(255,230,0,0); } }
 .promos-vistas { display: grid; grid-template-columns: repeat(auto-fill, minmax(118px, 1fr)); gap: 8px; }
 .promo--grande { position: static; transform: none; width: auto; }
-@media (max-width: 760px) { .promo { width: 96px; font-size: 9px; } .promo__precio { font-size: 13px; } .promos-vistas { grid-template-columns: repeat(3, 1fr); } }
+@media (max-width: 760px) { .promo { width: 124px; font-size: 11px; } .promo__nombre { font-size: 11px; } .promo__regalo, .promo__regalo small { font-size: 10px; } .promo__precio { font-size: 17px; } .promos-vistas { grid-template-columns: repeat(3, 1fr); } }
 
 /* La primera vez, los botones para seguir esperan a que termine la narración */
 .btn.btn--escuchando { opacity: .6; cursor: progress; }
@@ -765,3 +765,23 @@ body.escuchando .capa-rotulos .promo-ancla { opacity: .7; cursor: progress; }
 .sistema__nota:empty { display: none; }
 .sistema__fila--mal { background: rgba(229, 57, 53, .18); animation: sacudir .4s; }
 .sistema__formula { margin: 8px 0 0; font-size: .82rem; line-height: 1.4; opacity: .9; }
+
+/* ---------- Planograma: revisión visual (lo que puso vs. el planograma) ---------- */
+.revision__rotulo { margin: 10px 0 6px; font-size: .72rem; letter-spacing: .08em; text-transform: uppercase; opacity: .7; font-weight: 700; }
+.revision__fila { display: grid; grid-template-columns: repeat(9, 1fr); gap: 5px; }
+.revision__celda { margin: 0; padding: 4px 2px 3px; border-radius: 9px; background: rgba(255,255,255,.05); border: 2px solid transparent; text-align: center; position: relative; }
+.revision__celda img { width: 100%; height: 44px; object-fit: contain; display: block; }
+.revision__celda figcaption { font-size: .6rem; opacity: .85; margin-top: 2px; white-space: nowrap; display: grid; line-height: 1.15; }
+.revision__celda--mal { border-color: #e53935; background: rgba(229,57,53,.16); animation: sacudir .45s; }
+.revision__celda--mal::after { content: '✕'; position: absolute; top: -8px; right: -6px; width: 18px; height: 18px; border-radius: 50%; background: #e53935; color: #fff; font-size: .7rem; line-height: 18px; font-weight: 800; }
+.revision__celda--debe { border-color: #2ecc71; background: rgba(46,204,113,.14); }
+.revision__reglas { margin-top: 12px; display: grid; gap: 6px; }
+.revision__reglas p { margin: 0; padding: 8px 10px; border-radius: 10px; background: rgba(255,224,0,.08); border-left: 3px solid var(--marca); font-size: .92rem; line-height: 1.4; }
+
+/* ---------- Game over (negociación: se acabó el tiempo) ---------- */
+.game-over { position: fixed; inset: 0; z-index: 60; display: grid; place-items: center; background: rgba(8, 4, 6, .72); backdrop-filter: blur(4px); animation: aparecer .35s; }
+.game-over--sale { animation: desaparecer .35s forwards; }
+.game-over__caja { text-align: center; padding: 28px 32px; display: grid; gap: 14px; justify-items: center; animation: gameOverEntra .6s cubic-bezier(.2,1.4,.4,1); }
+.game-over__titulo { margin: 0; font-size: clamp(3rem, 11vw, 6.5rem); font-weight: 900; letter-spacing: .06em; color: #ff3b30; text-shadow: 0 0 24px rgba(255,59,48,.65), 0 6px 0 #6b0c08; line-height: 1; }
+.game-over__texto { margin: 0; font-size: 1.15rem; font-weight: 600; max-width: 30ch; color: #fff; }
+@keyframes gameOverEntra { from { transform: scale(1.6); opacity: 0; } to { transform: none; opacity: 1; } }
