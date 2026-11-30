@@ -4,7 +4,7 @@ import { VISTAS, MUEBLE_PLANOGRAMA, type P3 } from '../datos/tienda';
 import { CATALOGO, imagenProducto } from '../datos/catalogo';
 import { Exhibidor, type Cara } from '../core/exhibidor';
 import { b2w } from '../core/mundo';
-import { texturaEtiqueta, type VarianteEtiqueta } from '../core/etiquetas';
+import { texturaEtiqueta, pum, cantidad, unidad, type VarianteEtiqueta } from '../core/etiquetas';
 import { el, pesos } from '../ui/ui';
 import { sonido } from '../ui/sonido';
 import { voz } from '../ui/voz';
@@ -241,13 +241,13 @@ async function preciosCorrectos({ mundo, ui }: Contexto, ex: Exhibidor): Promise
     const guia = mundo.luz(destino, [0.11, 0.03, 0.06], 'Aquí va la etiqueta');
     const malPrecio = Math.round((p.precio * (b === 1 ? 0.88 : 1.14)) / 50) * 50;
     const otro = otros.find((x) => x !== sku && CATALOGO[x].marca !== p.marca) ?? otros.find((x) => x !== sku)!;
-    const malas: { v: VarianteEtiqueta; por: string }[] = [
-      { v: { sku, precio: malPrecio }, por: `El precio no coincide con el del sistema (${pesos(p.precio)}). Un precio errado genera reclamos y pérdidas.` },
-      { v: { sku, pum: false }, por: 'Le falta el PUM (precio por unidad de medida). Es obligatorio: le permite al cliente comparar.' },
-      { v: { sku: otro }, por: `Esa etiqueta es de ${CATALOGO[otro].marca} ${CATALOGO[otro].contenido}, no de este producto.` },
+    const malas: { v: VarianteEtiqueta; por: string; dicho: string }[] = [
+      { v: { sku, precio: malPrecio }, por: `El precio no coincide con el del sistema (${pesos(p.precio)}). Un precio errado genera reclamos y pérdidas.`, dicho: 'El precio no coincide con el del sistema. Un precio errado genera reclamos y pérdidas.' },
+      { v: { sku, pum: false }, por: 'Le falta el PUM (precio por unidad de medida). Es obligatorio: le permite al cliente comparar.', dicho: 'Le falta el PUM (precio por unidad de medida). Es obligatorio: le permite al cliente comparar.' },
+      { v: { sku: otro }, por: `Esa etiqueta es de ${CATALOGO[otro].marca} ${CATALOGO[otro].contenido}, no de este producto.`, dicho: 'Esa etiqueta es de otro producto.' },
     ];
     const elegidas = [malas[b % 3], malas[(b + 1) % 3]];
-    const opciones = [{ v: { sku } as VarianteEtiqueta, por: '' }, ...elegidas].sort(() => Math.random() - 0.5);
+    const opciones = [{ v: { sku } as VarianteEtiqueta, por: '', dicho: '' }, ...elegidas].sort(() => Math.random() - 0.5);
     const correcta = opciones.findIndex((o) => !o.por);
 
     const tarjetas: Mesh[] = [];
@@ -262,6 +262,24 @@ async function preciosCorrectos({ mundo, ui }: Contexto, ex: Exhibidor): Promise
       tarjetas.push(t);
       mundo.mover(t, { p: fin }, 650 + i * 120, 'salida');
     }
+    // Consulta del sistema (como en el POS): con qué datos se compara cada etiqueta, y cómo se calcula el PUM.
+    const fila = (nombre: string, valor: string) => el('div', { class: 'sistema__fila' }, el('span', {}, nombre), el('b', {}, valor), el('small', { class: 'sistema__nota' }));
+    const filas = {
+      producto: fila('Producto', `${p.marca} · ${p.nombre} ${p.contenido}`),
+      precio: fila('Precio', pesos(p.precio)),
+      pum: fila('PUM', pum(sku).replace('PUM: ', '')),
+    };
+    const sistema = el('div', { class: 'sistema' },
+      el('p', { class: 'sistema__titulo' }, 'Consulta del sistema'),
+      filas.producto, filas.precio, filas.pum,
+      el('p', { class: 'sistema__formula', html: `<b>¿Cómo se revisa el PUM?</b> Precio ÷ contenido = ${pesos(p.precio)} ÷ ${cantidad(p.contenido)} ${unidad(p.contenido)} = <b>${pum(sku).replace('PUM: ', '')}</b>. La etiqueta debe decir lo mismo.` }));
+    /** Marca en rojo el dato del sistema que no coincide con la etiqueta elegida. */
+    const marcarDiferencia = (v: VarianteEtiqueta) => {
+      const mal = (f: HTMLElement, nota: string) => { f.classList.remove('sistema__fila--mal'); void f.offsetWidth; f.classList.add('sistema__fila--mal'); (f.lastChild as HTMLElement).textContent = nota; };
+      if (v.sku !== sku) mal(filas.producto, `La etiqueta dice: ${CATALOGO[v.sku].marca} ${CATALOGO[v.sku].contenido}`);
+      if (v.precio !== undefined && v.precio !== p.precio) { mal(filas.precio, `La etiqueta dice: ${pesos(v.precio)}`); mal(filas.pum, `La etiqueta dice: ${pum(sku, v.precio).replace('PUM: ', '')}`); }
+      if (v.pum === false) mal(filas.pum, 'La etiqueta no tiene PUM');
+    };
     const lista = el('div', { class: 'opciones' });
     let resolverEleccion: (k: number) => void = () => {};
     opciones.forEach((_, i) => {
@@ -273,7 +291,7 @@ async function preciosCorrectos({ mundo, ui }: Contexto, ex: Exhibidor): Promise
       icono: 'etiqueta', etiqueta: `Etiqueta ${b + 1} de ${bloques.length}`,
       titulo: `¿Cuál es la etiqueta de ${p.marca} ${p.contenido}?`,
       texto: `Precio en el sistema: <b>${pesos(p.precio)}</b>. Toque la etiqueta correcta en la pantalla o elíjala aquí.`,
-      extra: lista,
+      extra: el('div', {}, sistema, lista),
       voz: ['¿Cuál es la etiqueta correcta de este producto?', 'Compare el nombre, el precio en el sistema y el PUM. Toque la etiqueta correcta en la pantalla o elíjala aquí.'],
     });
     ui.tarea('Elija la etiqueta correcta (nombre, precio y PUM)', 'etiqueta');
@@ -289,11 +307,13 @@ async function preciosCorrectos({ mundo, ui }: Contexto, ex: Exhibidor): Promise
       const btn = lista.children[k] as HTMLButtonElement;
       if (k === correcta) { btn.classList.add('correcta'); break; }
       tocadas++; errores++;
-      btn.classList.add('incorrecta'); btn.disabled = true;
+      btn.classList.add('incorrecta'); btn.disabled = true; tarjetas[k].isPickable = false;
       malMarca = mundo.resaltar([tarjetas[k]], 'error');
+      marcarDiferencia(opciones[k].v);
       const t = tarjetas[k], p0 = t.position.clone();
       mundo.animar(420, (e) => { t.position.copyFrom(p0.add(mundo.cam.getDirection(Vector3.Right()).scale(Math.sin(e * Math.PI * 6) * 0.012 * (1 - e)))); }, 'lineal');
-      ui.aviso('error', 'Esa no es', ' ' + opciones[k].por, 6500);
+      ui.aviso('error', 'Esa no es', ' ' + opciones[k].por, 6500, ['Esa no es.', opciones[k].dicho]);
+      // con dos fallos ya no quedan opciones por probar: se muestra cuál era (sin decir «¡Correcto!»)
       if (tocadas >= 2) break;
     }
     malMarca?.dispose();
@@ -301,7 +321,10 @@ async function preciosCorrectos({ mundo, ui }: Contexto, ex: Exhibidor): Promise
     ui.tarea(null);
     const buena = tarjetas[correcta];
     const ok = mundo.resaltar([buena], 'ok');
-    ui.aviso('ok', '¡Correcto!', ' Nombre, precio y PUM coinciden.', 2800);
+    (lista.children[correcta] as HTMLElement).classList.add('correcta');
+    if (tocadas >= 2) await ui.aviso('info', 'Esta es la etiqueta correcta', ' Nombre, precio y PUM coinciden con el producto.', 5200);
+    else await ui.aviso('ok', '¡Correcto!', ' Nombre, precio y PUM coinciden.', 2800);
+    await ui.trasLaVoz();
     tarjetas.forEach((t, i) => { if (i !== correcta) mundo.mover(t, { p: t.position.add(mundo.cam.getDirection(Vector3.Up()).scale(-0.6)), esc: 0.6 }, 500, 'entrada').then(() => t.dispose()); });
     await espera(700);
     ok.dispose(); guia.dispose();

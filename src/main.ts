@@ -72,7 +72,9 @@ async function intro(mundo: Mundo) {
   const limpiar: (() => void)[] = [];
   let resolverSalto: () => void = () => {};
   const saltoP = new Promise<void>((r) => (resolverSalto = r));
-  const quitarBoton = ui.botonSaltar(() => { saltado = true; mundo.cortarToma(); voz.callar(); resolverSalto(); });
+  // la primera vez la intro se ve completa (con su narración); después se puede saltar
+  ui.libre = progreso.hecho('intro');
+  const quitarBoton = ui.libre ? ui.botonSaltar(() => { saltado = true; mundo.cortarToma(); voz.callar(); resolverSalto(); }) : () => {};
   const esperar = (ms: number) => new Promise<void>((r) => { const t0 = performance.now(); const f = () => (saltado || performance.now() - t0 >= ms ? r() : requestAnimationFrame(f)); f(); });
   const paso = async (fn: () => Promise<unknown> | void) => { if (!saltado) await fn(); };
 
@@ -191,6 +193,15 @@ async function intro(mundo: Mundo) {
   ui.cine(false); ui.barraVisible(true); mundo.miradaLibre = true;
   if (saltado) await mundo.ver(VISTAS.entrada, 1400, { curva: 'grua' });
   progreso.estado.vioIntro = true; progreso.guardar();
+  if (!saltado) progreso.marcarHecho('intro');
+}
+/** Borra el avance y recarga: la ruta empieza desde cero, con la intro y como la primera vez (cada parte espera a la narradora). */
+function empezarDeNuevo() { progreso.reiniciar(); progreso.olvidarHecho(); voz.callar(); location.href = location.pathname; }
+/** Pregunta antes de borrar el avance. */
+async function confirmarEmpezarDeNuevo() {
+  const s = await ui.modal({ icono: 'info', titulo: '¿Empezar de nuevo?', html: '<p>Se borrarán sus resultados de este navegador y la ruta empezará desde el principio.</p>', acciones: [{ id: 'si', texto: 'Sí, empezar de nuevo', icono: 'repetir' }, { id: 'no', texto: 'No, volver', tipo: 'secundario' }], esperarVoz: false });
+  if (s === 'si') empezarDeNuevo();
+  return s === 'si';
 }
 async function bienvenida(): Promise<void> {
   if (progreso.hayAvance && progreso.estado.paso < RUTA.length) {
@@ -199,9 +210,12 @@ async function bienvenida(): Promise<void> {
       html: `<p>Usted va en el <b>paso ${progreso.estado.paso + 1} de ${TOTAL}</b>: «${RUTA[progreso.estado.paso].titulo}».</p><p>¿Desea continuar donde quedó?</p>`,
       acciones: [{ id: 'seguir', texto: 'Sí, continuar', icono: 'flecha' }, { id: 'nuevo', texto: 'Empezar de nuevo', tipo: 'secundario', icono: 'repetir' }],
       voz: ['Hola de nuevo. Su avance está guardado.', '¿Desea continuar donde quedó?'],
+      esperarVoz: false,
     });
     if (r === 'seguir') return;
-    progreso.reiniciar();
+    // empezar de nuevo: toda la ruta desde cero, con la intro
+    empezarDeNuevo();
+    return new Promise<void>(() => {});
   }
   if (progreso.estado.paso >= RUTA.length) return;
   const input = el('input', { id: 'nombre', type: 'text', autocomplete: 'name', placeholder: 'Ejemplo: Ana María Pérez', value: progreso.estado.nombre }) as HTMLInputElement;
@@ -220,6 +234,8 @@ async function bienvenida(): Promise<void> {
 
 async function ejecutarPaso(ctx: Contexto, i: number): Promise<void> {
   const a = RUTA[i];
+  // ya la completó antes: puede seguir sin esperar a la narración
+  ui.libre = progreso.hecho(a.id);
   ui.pasos(i + 1, TOTAL, a.titulo);
   ui.ocultarPanel();
   const lista = el('ul', {}, ...a.aprendera.map((t) => el('li', {}, t)));
@@ -242,7 +258,10 @@ async function ejecutarPaso(ctx: Contexto, i: number): Promise<void> {
     const d = await ui.modal({ icono: a.sinPuntaje ? 'ok' : puntaje >= 80 ? 'trofeo' : 'ok', kicker: a.sinPuntaje ? 'Listo' : 'Actividad completada', titulo: a.sinPuntaje ? '¡Listo!' : a.titulo, html, acciones,
       // (el puntaje cambia: se lee un texto fijo para que tenga voz grabada)
       voz: [a.sinPuntaje ? '¡Listo!' : 'Actividad completada.', 'Para recordar:', a.clave] });
+    progreso.marcarHecho(a.id);
+    await r.despues?.();
     if (d !== 'repetir') break;
+    ui.libre = true;
   }
   progreso.estado.paso = i + 1;
   progreso.guardar();
@@ -271,10 +290,10 @@ async function certificado(ctx: Contexto) {
       icono: aprobado ? 'trofeo' : 'info', kicker: 'Resultados', titulo: aprobado ? '¡Felicitaciones!' : 'Completó la ruta',
       contenido: cert, ancho: 'ancho',
       acciones: [{ id: 'imprimir', texto: 'Imprimir o guardar en PDF', icono: 'imprimir' }, { id: 'reiniciar', texto: 'Hacer la ruta de nuevo', tipo: 'secundario', icono: 'repetir' }],
+      esperarVoz: false,
     });
     if (r === 'imprimir') { window.print(); continue; }
-    const s = await ui.modal({ icono: 'info', titulo: '¿Empezar de nuevo?', html: '<p>Se borrarán sus resultados de este navegador.</p>', acciones: [{ id: 'si', texto: 'Sí, empezar de nuevo', icono: 'repetir' }, { id: 'no', texto: 'No, volver', tipo: 'secundario' }] });
-    if (s === 'si') { progreso.reiniciar(); location.reload(); return; }
+    if (await confirmarEmpezarDeNuevo()) return;
   }
 }
 
@@ -282,7 +301,7 @@ async function iniciar() {
   // la música de ambiente arranca con el primer toque (los navegadores no dejan sonar antes)
   window.addEventListener('pointerdown', () => sonido.iniciarMusica(), { once: true });
   const carga = ui.carga();
-  const capaRotulos = el('div', { style: 'position:absolute;inset:0;pointer-events:none;overflow:hidden' });
+  const capaRotulos = el('div', { class: 'capa-rotulos', style: 'position:absolute;inset:0;pointer-events:none;overflow:hidden' });
   document.getElementById('app')!.insertBefore(capaRotulos, document.getElementById('ui'));
   let mundo: Mundo;
   try {
@@ -304,8 +323,10 @@ async function iniciar() {
 
   const ctx: Contexto = { mundo, ui, progreso };
   ui.montar(
-    () => ui.modal({ icono: 'ayuda', kicker: 'Ayuda', titulo: '¿Cómo funciona?', html: ES_PC ? '<p>Lea el <b>panel</b>: allí siempre está lo que debe hacer ahora.</p><p>Toque los objetos de la tienda con el dedo o con el mouse. Arrastre para mirar alrededor y use la rueda para acercarse.</p>' : '<p>Lea el <b>panel</b>: allí siempre está lo que debe hacer ahora.</p><p>Toque los objetos de la tienda con el dedo o con el mouse.</p>', acciones: [{ texto: 'Entendido', icono: 'ok' }] }),
-    () => ui.modal({ icono: 'lista', kicker: progreso.estado.nombre || 'Participante', titulo: 'Mi progreso', contenido: listaPasos(progreso.estado.paso), acciones: [{ texto: 'Cerrar', icono: 'ok' }] }),
+    () => ui.modal({ esperarVoz: false, icono: 'ayuda', kicker: 'Ayuda', titulo: '¿Cómo funciona?', html: ES_PC ? '<p>Lea el <b>panel</b>: allí siempre está lo que debe hacer ahora.</p><p>Toque los objetos de la tienda con el dedo o con el mouse. Arrastre para mirar alrededor y use la rueda para acercarse.</p>' : '<p>Lea el <b>panel</b>: allí siempre está lo que debe hacer ahora.</p><p>Toque los objetos de la tienda con el dedo o con el mouse.</p>', acciones: [{ texto: 'Entendido', icono: 'ok' }] }),
+    // Mi progreso: también permite empezar toda la ruta de nuevo, en cualquier momento
+    () => ui.modal({ esperarVoz: false, icono: 'lista', kicker: progreso.estado.nombre || 'Participante', titulo: 'Mi progreso', contenido: listaPasos(progreso.estado.paso), acciones: [{ id: 'cerrar', texto: 'Cerrar', icono: 'ok' }, { id: 'nuevo', texto: 'Empezar de nuevo', tipo: 'secundario', icono: 'repetir' }] })
+      .then((r) => { if (r === 'nuevo') void confirmarEmpezarDeNuevo(); }),
     () => ui.glosario(GLOSARIO),
     () => {
       // caminar libremente por la tienda; al salir, todo vuelve a como estaba en la actividad
@@ -316,6 +337,7 @@ async function iniciar() {
   );
   ui.alCambiarLado = (d) => mundo.ladoPanel(d);
   ui.alCambiarPanel = (v) => mundo.hayPanel(v);
+  ui.alEscuchar = (b) => { mundo.toquesEnPausa = b; };
   ui.pasos(0, TOTAL, MARCA.programa);
   // pista de cámara (solo PC)
   if (ES_PC) setInterval(() => ui.pistaCamara({ visible: mundo.miradaLibre && !document.body.classList.contains('modo-cine') && !!document.querySelector('.panel:not([style*="none"])'), desviado: mundo.desviado, alRecentrar: () => mundo.recentrar() }), 250);

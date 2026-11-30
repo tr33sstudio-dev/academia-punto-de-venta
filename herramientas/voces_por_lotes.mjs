@@ -5,8 +5,8 @@
 // Uso:  npm run voces-lotes                 (genera los lotes que permita el día y los corta)
 //       npm run voces-lotes -- --max 4000   (caracteres por lote; por defecto 3800)
 // Si se acaba el cupo del día, se detiene; al día siguiente se vuelve a correr y sigue con lo que falte.
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { existsSync, mkdirSync, readFileSync, writeFileSync, renameSync, unlinkSync } from 'node:fs';
+import { join, basename } from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { recolectarFrases, leerConfig, archivoDe, RAIZ } from './frases.mjs';
 import { ttsGeminiWav } from './gemini_tts.mjs';
@@ -18,6 +18,8 @@ const LOTES = Number(arg('--lotes', 99));
 // pero guarda el audio con la clave del modelo configurado, para que la app lo use ya.
 // Esas frases quedan anotadas en herramientas/frases_otro_modelo.json para regrabarlas después si se quiere.
 const MODELO = arg('--modelo', '');
+// marcas que el modelo tiende a decir con acento en inglés
+const PRONUNCIACION = ' Pronuncie las marcas como se dicen en Colombia, sin acento en inglés: «Big Cola» se dice «big cola».';
 const cfg = leerConfig();
 if (cfg.proveedor !== 'gemini') { console.error('herramientas/voz.json no usa Gemini (proveedor).'); process.exit(1); }
 const g = cfg.gemini;
@@ -30,14 +32,24 @@ const anotarOtroModelo = (lista) => {
   writeFileSync(ruta, JSON.stringify([...previas, ...lista.map((f) => ({ ...f, archivo: f.archivo.replace(RAIZ, '').replace(/\\/g, '/') }))], null, 1) + '\n');
 };
 
+// herramientas/frases_rehacer.json: audios mal cortados o mal pronunciados que se regraban.
+// Se mueven a herramientas/.lotes/respaldo (quedan pendientes) y la lista se borra.
+const REHACER = join(RAIZ, 'herramientas/frases_rehacer.json');
+if (existsSync(REHACER)) {
+  mkdirSync(join(carpeta, 'respaldo'), { recursive: true });
+  for (const f of JSON.parse(readFileSync(REHACER, 'utf8'))) { const a = join(RAIZ, f.archivo); if (existsSync(a)) renameSync(a, join(carpeta, 'respaldo', basename(a))); }
+  unlinkSync(REHACER);
+}
 const pendientes = recolectarFrases().filter((f) => !existsSync(archivoDe(f.t, cfg, f.hombre)));
 console.log(`${pendientes.length} frases sin audio de Gemini (${MODELO || g.modelo}: ${g.voz} / ${g.vozHombre})`);
 
-// lotes por voz, de hasta MAX caracteres
+// lotes por voz, de hasta MAX caracteres. Las frases muy cortas (títulos, nombres) van en lotes aparte:
+// Whisper casi no las ubica entre frases largas, pero en un lote de solo frases cortas cada pausa separa una frase.
+const corta = (f) => f.t.split(/\s+/).length <= 4;
 const lotes = [];
-for (const hombre of [true, false]) {
+for (const [hombre, cortas] of [[true, false], [true, true], [false, false], [false, true]]) {
   let actual = [], largo = 0;
-  for (const f of pendientes.filter((x) => x.hombre === hombre)) {
+  for (const f of pendientes.filter((x) => x.hombre === hombre && corta(x) === cortas)) {
     if (actual.length && largo + f.t.length > MAX) { lotes.push({ hombre, frases: actual }); actual = []; largo = 0; }
     actual.push(f); largo += f.t.length + 2;
   }
@@ -49,7 +61,8 @@ let pedidos = 0;
 for (const [n, lote] of lotes.entries()) {
   if (pedidos >= LOTES) break;
   const texto = lote.frases.map((f) => f.t).join('\n<long pause>\n');
-  const opc = { modelo: MODELO || g.modelo, voz: lote.hombre ? g.vozHombre : g.voz, estilo: lote.hombre ? g.estiloHombre : g.estilo };
+  // la nota de pronunciación solo va en la petición (no en voz.json: cambiaría la clave de todos los audios)
+  const opc = { modelo: MODELO || g.modelo, voz: lote.hombre ? g.vozHombre : g.voz, estilo: (lote.hombre ? g.estiloHombre : g.estilo) + PRONUNCIACION };
   try {
     const wav = await ttsGeminiWav(texto, opc);
     const base = join(carpeta, `${Date.now()}_${n}`);

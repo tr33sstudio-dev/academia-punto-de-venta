@@ -2,10 +2,11 @@
  * Narración opcional. Está APAGADA por defecto; la persona la enciende con el botón de la barra.
  * - Cada frase es un MP3 de voz neural ya generado (public/voz/<clave>.mp3).
  *   Se generan todos con: npm run voces   (ver herramientas/generar_voces.mjs).
- * - En desarrollo, si falta una frase, el servidor la genera al vuelo.
+ * - En desarrollo, si falta una frase, el servidor la anota en herramientas/frases_extra.json para grabarla.
  * - Título y texto se leen como frases separadas; la siguiente se precarga mientras suena la actual.
- * - Al cambiar de panel o tocar un botón, la voz se calla de inmediato (nunca se superponen).
- * - No se usa la voz del navegador (suena robótica): si falta un audio, simplemente no se lee.
+ * - Las lecturas van en cola: cada audio se escucha completo antes del siguiente (nunca se cortan ni se superponen).
+ *   Solo se corta al saltar la intro, apagar la voz o salir a explorar.
+ * - Solo se usa la voz de la narradora (y la de don Carlos): ni la del navegador ni la anterior (edge-tts), que suenan robóticas.
  */
 import { plano, clave as claveDe, vozEfectiva, type ConfigVoz } from './textoVoz.js';
 import CONFIG from '../../herramientas/voz.json';
@@ -52,11 +53,16 @@ class Voz {
   leer(partes: string | string[], forzar = false, o?: OpcVoz): Promise<void> {
     if (!this.activa && !forzar) return Promise.resolve();
     const lista = this.lista(partes);
-    const mio = ++this.turno;
-    this.detener();
     if (!lista.length) return Promise.resolve();
-    lista.forEach((t, i) => { if (i < 2) this.obtener(t, o); });
-    return (async () => {
+    // Cada lectura espera a que termine la anterior: los audios nunca se cortan entre sí.
+    // Si la misma lectura ya está en espera (por ejemplo, el mismo aviso dos veces), no se repite.
+    const id = (o?.hombre ? 'h|' : 'm|') + lista.join('|');
+    const pendiente = this.enEspera.get(id);
+    if (pendiente) return pendiente;
+    const mio = this.turno;
+    lista.slice(0, 2).forEach((t) => this.obtener(t, o));
+    const p = this.cola.then(async () => {
+      this.enEspera.delete(id);
       for (let i = 0; i < lista.length; i++) {
         if (mio !== this.turno) return;
         if (i + 1 < lista.length) this.obtener(lista[i + 1], o);
@@ -64,6 +70,7 @@ class Voz {
         if (mio !== this.turno) return;
         if (!a) continue;
         this.actual = a;
+        this.hombre = !!o?.hombre;
         this.conectar(a);
         a.currentTime = 0;
         try { await a.play(); } catch { continue; }
@@ -73,8 +80,26 @@ class Voz {
         if (mio !== this.turno) return;
         await pausa(220);
       }
-    })();
+    });
+    this.enEspera.set(id, p);
+    this.cola = p.catch(() => undefined);
+    return p;
   }
+  private cola: Promise<unknown> = Promise.resolve();
+  private enEspera = new Map<string, Promise<void>>();
+  private hombre = false;
+  /** Termina cuando ya no queda nada por leer (incluye lo que se pida justo ahora). Máximo 2 minutos por seguridad. */
+  async silencio(): Promise<void> {
+    const limite = performance.now() + 120000;
+    await pausa(80);
+    for (;;) {
+      const c = this.cola;
+      await Promise.race([c, pausa(Math.max(0, limite - performance.now()))]);
+      if (c === this.cola || performance.now() >= limite) return;
+    }
+  }
+  /** true mientras suena (o espera turno) alguna lectura. */
+  get hablando() { return !!this.actual && !this.actual.paused || this.enEspera.size > 0; }
 
   /** Descarga (y si hace falta, genera en desarrollo) el audio de una frase. */
   private obtener(texto: string, o?: OpcVoz): Promise<HTMLAudioElement | null> {
@@ -90,8 +115,6 @@ class Voz {
             if (r.ok) return await this.cargar(`voz/${k}.mp3?g=1`);
           } catch { /* sin servidor */ }
         }
-        // Si la frase aún no tiene audio con Gemini, se usa la voz anterior (edge-tts): nunca queda muda.
-        if (CONFIG.proveedor === 'gemini') return this.cargar(`voz/${claveDe(texto, CONFIG, vozEfectiva({ ...(CONFIG as ConfigVoz), proveedor: 'edge' }, !!o?.hombre))}.mp3`);
         return null;
       })();
       this.cache.set(k, p);
@@ -116,7 +139,8 @@ class Voz {
     if (this.actual) { const a = this.actual; this.actual = null; a.pause(); }
   }
 
-  callar() { this.turno++; this.detener(); }
+  /** Corta la voz y descarta lo que esperaba turno (saltar la intro, apagar la voz, salir a explorar). */
+  callar() { this.turno++; this.enEspera.clear(); this.cola = Promise.resolve(); this.detener(); }
 
   // ---------- Nivel de la voz (para mover la boca del personaje) ----------
   private analizador: AnalyserNode | null = null;
@@ -129,9 +153,10 @@ class Voz {
       if (!this.fuentes.has(a)) { const s = c.createMediaElementSource(a); s.connect(this.analizador); this.fuentes.set(a, s); }
     } catch { /* sin WebAudio: la voz suena igual, solo sin lipsync */ }
   }
-  /** Volumen actual de la voz (0 a 1, aprox.). */
-  nivel(): number {
+  /** Volumen actual de la voz (0 a 1, aprox.). Con hombre=true, solo cuenta la voz de don Carlos (no la narradora). */
+  nivel(hombre?: boolean): number {
     if (!this.analizador || !this.datos || !this.actual || this.actual.paused) return 0;
+    if (hombre !== undefined && hombre !== this.hombre) return 0;
     this.analizador.getFloatTimeDomainData(this.datos);
     let s = 0; for (let i = 0; i < this.datos.length; i++) s += this.datos[i] * this.datos[i];
     return Math.min(1, Math.sqrt(s / this.datos.length) * 6);

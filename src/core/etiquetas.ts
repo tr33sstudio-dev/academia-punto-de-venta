@@ -13,8 +13,8 @@ export interface VarianteEtiqueta {
   antes?: number;
 }
 
-const unidad = (contenido: string) => (/ml/i.test(contenido) ? 'ml' : /rollo/i.test(contenido) ? 'rollo' : 'g');
-const cantidad = (contenido: string) => Number(contenido.replace(/[^0-9]/g, '')) || 1;
+export const unidad = (contenido: string) => (/ml/i.test(contenido) ? 'ml' : /rollo/i.test(contenido) ? 'rollo' : 'g');
+export const cantidad = (contenido: string) => Number(contenido.replace(/[^0-9]/g, '')) || 1;
 export const pum = (sku: string, precio = CATALOGO[sku].precio) => {
   const c = CATALOGO[sku];
   return `PUM: $${(precio / cantidad(c.contenido)).toFixed(1).replace('.', ',')} / ${unidad(c.contenido)}`;

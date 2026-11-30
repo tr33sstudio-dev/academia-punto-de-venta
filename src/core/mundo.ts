@@ -58,6 +58,8 @@ export class Mundo {
   cam: UniversalCamera;
   pipeline!: DefaultRenderingPipeline;
   alTocar: ((m: AbstractMesh, punto: Vector3 | null) => void) | null = null;
+  /** true mientras la narradora explica (la primera vez): no se puede tocar ni arrastrar nada (mirar sí). */
+  toquesEnPausa = false;
   /** Arrastre de objetos (planograma, distribución). Si alIniciar devuelve true, la cámara no gira. */
   arrastre: { alIniciar: (m: AbstractMesh | null, x: number, y: number) => boolean; alMover: (x: number, y: number) => void; alSoltar: (x: number, y: number) => void } | null = null;
   estands: Record<string, { min: P3; max: P3 }> = {};
@@ -124,7 +126,7 @@ export class Mundo {
 
     scene.onPointerObservable.add((info) => {
       // los toques rápidos seguidos llegan como "doble toque": también cuentan
-      if ((info.type !== PointerEventTypes.POINTERTAP && info.type !== PointerEventTypes.POINTERDOUBLETAP) || !this.alTocar) return;
+      if ((info.type !== PointerEventTypes.POINTERTAP && info.type !== PointerEventTypes.POINTERDOUBLETAP) || !this.alTocar || this.toquesEnPausa) return;
       const pick = scene.pick(scene.pointerX, scene.pointerY, (m) => !!m.metadata?.tocable && m.isEnabled() && m.isPickable);
       if (pick?.hit && pick.pickedMesh) this.alTocar(pick.pickedMesh, pick.pickedPoint);
       else this.alTocar(null as unknown as AbstractMesh, null);
@@ -186,6 +188,8 @@ export class Mundo {
     this.moverEstand('promocional', [-5.98, 49.45]);
     this.ambiente();
     this.materiales();
+    this.paredLadrillo();
+    this.letreroPanaderia();
     // Paneles de luz del techo y del muro del fondo: su cara luminosa está en el mismo plano que la
     // caja que los sostiene (z-fighting al mover la cámara). Se adelantan un poco en profundidad.
     for (const mat of this.scene.materials) if (/^свет/.test(mat.name)) { mat.zOffset = -2; mat.zOffsetUnits = -4; }
@@ -247,6 +251,14 @@ export class Mundo {
         mat.environmentIntensity = 0.35;
         mat.transparencyMode = PBRMaterial.PBRMATERIAL_ALPHABLEND;
         mat.alpha = Math.min(mat.alpha, 0.12);
+        // el vidrio no tapa lo que hay detrás ni dentro (etiquetas, líquido): no escribe profundidad
+        mat.disableDepthWrite = true;
+      } else if (mat.alpha >= 0.99 && mat.albedoTexture?.hasAlpha && mat.transparencyMode === PBRMaterial.PBRMATERIAL_ALPHABLEND) {
+        // etiquetas con recorte (PNG con transparencia): se dibujan sólidas con recorte, no como transparentes.
+        // Como transparentes, al mover la cámara el vidrio de la botella a veces se dibujaba antes y las ocultaba.
+        mat.transparencyMode = PBRMaterial.PBRMATERIAL_ALPHATEST;
+        mat.useAlphaFromAlbedoTexture = true;
+        mat.alphaCutOff = 0.5;
       } else if (/vidrio|glass/i.test(n)) {
         // botellas de vidrio de color: opacas pero brillantes
         mat.roughness = 0.12; mat.metallic = 0.05; mat.environmentIntensity = 1.3;
@@ -255,6 +267,104 @@ export class Mundo {
     }
     // congelar para rendimiento (después de configurar luces se recompilan una vez)
     s.onAfterRenderObservable.addOnce(() => { for (const mat of s.materials) if (mat instanceof PBRMaterial) mat.freeze(); });
+  }
+
+  /**
+   * Panadería: la pared del fondo era un color plano. Se le pone textura de ladrillo (dibujada aquí).
+   * La malla no trae coordenadas de textura: se proyectan según la posición, en metros, para que cada ladrillo
+   * tenga su tamaño real (~22 × 7 cm) sin estirarse.
+   */
+  private paredLadrillo() {
+    const m = this.scene.getMeshByName('STAND_panaderia_primitive1');
+    const mat = m?.material;
+    if (!m || !(mat instanceof PBRMaterial)) return;
+    const pos = m.getVerticesData('position'), nor = m.getVerticesData('normal');
+    if (!pos || !nor) return;
+    const wm = m.computeWorldMatrix(true);
+    const uv: number[] = [];
+    for (let i = 0; i < pos.length; i += 3) {
+      const p = Vector3.TransformCoordinates(new Vector3(pos[i], pos[i + 1], pos[i + 2]), wm);
+      const n = Vector3.TransformNormal(new Vector3(nor[i], nor[i + 1], nor[i + 2]), wm);
+      const [ax, ay, az] = [Math.abs(n.x), Math.abs(n.y), Math.abs(n.z)];
+      if (az >= ax && az >= ay) uv.push(p.x, p.y); else if (ax >= ay) uv.push(p.z, p.y); else uv.push(p.x, p.z);
+    }
+    m.setVerticesData('uv', uv);
+    // una baldosa de la textura = 2 ladrillos de ancho (0,46 m) × 6 hiladas (0,46 m)
+    const T = 512, filas = 6, alto = T / filas, ancho = T / 2, junta = 7;
+    const t = new DynamicTexture('ladrillo', { width: T, height: T }, this.scene, true);
+    const c = t.getContext() as CanvasRenderingContext2D;
+    c.fillStyle = '#8c8174'; c.fillRect(0, 0, T, T); // mortero
+    let semilla = 7;
+    const azar = () => { semilla = (semilla * 16807) % 2147483647; return semilla / 2147483647; };
+    for (let f = 0; f < filas; f++) {
+      const desfase = f % 2 ? ancho / 2 : 0;
+      for (let k = -1; k < 3; k++) {
+        const x = k * ancho + desfase, y = f * alto;
+        const r = 112 + azar() * 34, g = 50 + azar() * 16, b = 36 + azar() * 12;
+        const gr = c.createLinearGradient(0, y, 0, y + alto);
+        gr.addColorStop(0, `rgb(${r + 14 | 0},${g + 8 | 0},${b + 6 | 0})`); gr.addColorStop(1, `rgb(${r - 18 | 0},${g - 10 | 0},${b - 8 | 0})`);
+        c.fillStyle = gr;
+        c.fillRect(x + junta / 2, y + junta / 2, ancho - junta, alto - junta);
+        // poros y manchas del ladrillo
+        for (let p = 0; p < 70; p++) {
+          c.fillStyle = `rgba(${azar() < 0.5 ? '40,15,10' : '230,170,140'},${azar() * 0.18})`;
+          c.fillRect(x + junta / 2 + azar() * (ancho - junta), y + junta / 2 + azar() * (alto - junta), 2 + azar() * 4, 2 + azar() * 3);
+        }
+      }
+    }
+    t.update(); t.anisotropicFilteringLevel = 8; t.wrapU = t.wrapV = Texture.WRAP_ADDRESSMODE;
+    t.uScale = 1 / 0.46; t.vScale = 1 / 0.46;
+    mat.albedoTexture = t;
+    mat.albedoColor = new Color3(1, 1, 1);
+    mat.roughness = 0.92; mat.metallic = 0;
+  }
+
+  /**
+   * Letrero colgante de la panadería («Practicidad en la Mesa»): el texto quedó inclinado ~2,5° respecto a la tabla
+   * y la mitad derecha se hundía dentro de ella (solo se veía «Practicidad en»). Se apoya el texto sobre la cara de la tabla.
+   */
+  private letreroPanaderia() {
+    const texto = this.scene.getMeshByName('STAND_panaderia_primitive9');
+    const tabla = this.scene.getMeshByName('STAND_panaderia_primitive5');
+    if (!texto || !tabla) return;
+    const mundo = (m: AbstractMesh) => {
+      const wm = m.computeWorldMatrix(true), p = m.getVerticesData('position') ?? [];
+      const r: Vector3[] = [];
+      for (let i = 0; i < p.length; i += 3) r.push(Vector3.TransformCoordinates(new Vector3(p[i], p[i + 1], p[i + 2]), wm));
+      return r;
+    };
+    // solo el letrero colgante (debajo de 2,45 m); el de «Date un Gusto» está más arriba
+    const bajo = (v: Vector3) => v.y < 2.45;
+    const tv = mundo(texto), tb = mundo(tabla).filter(bajo);
+    if (!tb.length) return;
+    // eje largo de la tabla (en el piso) y su normal
+    let a = tb[0], b = tb[0];
+    for (const v of tb) for (const w of tb) if (Vector3.DistanceSquared(v, w) > Vector3.DistanceSquared(a, b)) { a = v; b = w; }
+    const u = new Vector3(b.x - a.x, 0, b.z - a.z).normalize();
+    const n = new Vector3(-u.z, 0, u.x);
+    const centro = tv.filter(bajo).reduce((s, v) => s.addInPlace(v), Vector3.Zero()).scale(1 / Math.max(1, tv.filter(bajo).length));
+    const U = (v: Vector3) => Vector3.Dot(v.subtract(centro), u), D = (v: Vector3) => Vector3.Dot(v.subtract(centro), n);
+    // cara frontal de la tabla: la del lado donde está el texto (recta d = d0 + k·u por los puntos más adelante)
+    const textoBajo = tv.filter(bajo);
+    const lado = Math.sign(textoBajo.reduce((s, v) => s + D(v), 0) - tb.reduce((s, v) => s + D(v), 0) / tb.length * textoBajo.length) || 1;
+    const extremos = [tb.filter((v) => U(v) < 0), tb.filter((v) => U(v) > 0)].map((g) => g.reduce((m, v) => (lado * D(v) > lado * D(m) ? v : m), g[0]));
+    const [p0, p1] = extremos;
+    const k = (D(p1) - D(p0)) / ((U(p1) - U(p0)) || 1);
+    const frente = (x: number) => D(p0) + k * (x - U(p0));
+    // plano medio actual del texto (también inclinado): se corrige para que quede 8 mm delante de la tabla
+    let su = 0, sd = 0, suu = 0, sud = 0;
+    for (const v of textoBajo) { const x = U(v), y = D(v); su += x; sd += y; suu += x * x; sud += x * y; }
+    const N = textoBajo.length, kt = (N * sud - su * sd) / ((N * suu - su * su) || 1), dt = (sd - kt * su) / N;
+    const inv = texto.computeWorldMatrix(true).clone().invert();
+    const out: number[] = [];
+    for (const v of tv) {
+      let w = v;
+      if (bajo(v)) { const x = U(v); w = v.add(n.scale(frente(x) + lado * 0.008 - (dt + kt * x))); }
+      const l = Vector3.TransformCoordinates(w, inv);
+      out.push(l.x, l.y, l.z);
+    }
+    texto.setVerticesData('position', out);
+    texto.refreshBoundingInfo({});
   }
 
   private texturaBaldosa(): Texture {
@@ -531,7 +641,7 @@ export class Mundo {
       toques.set(e.pointerId, { x: e.clientX, y: e.clientY });
       if (toques.size === 2) { const [a, b] = [...toques.values()]; pinza0 = Math.hypot(a.x - b.x, a.y - b.y); zoom0 = this.lib.zoomT; return; }
       abajo = { x: e.clientX, y: e.clientY, id: e.pointerId }; girando = false; arrastrando = false;
-      if (this.arrastre) {
+      if (this.arrastre && !this.toquesEnPausa) {
         const pick = this.scene.pick(e.offsetX / 1, e.offsetY / 1, (m) => !!m.metadata?.tocable && m.isEnabled() && m.isPickable);
         if (this.arrastre.alIniciar(pick?.hit ? pick.pickedMesh : null, e.clientX, e.clientY)) { arrastrando = true; canvas.setPointerCapture(e.pointerId); }
       }

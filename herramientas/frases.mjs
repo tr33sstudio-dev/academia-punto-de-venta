@@ -57,11 +57,13 @@ export function recolectarFrases() {
       if (lit.length < 6) continue;
       const crudo = lit.replace(/\\'/g, "'").replace(/\\n/g, ' ');
       // debe parecer una frase (o una exclamación de los avisos, como «¡Correcto!»)
-      if (!/[a-záéíóúñ]{3,}\s+[a-záéíóúñ]{2,}/i.test(crudo) && !/^¡[a-záéíóúñ ]{3,}!$/i.test(crudo)) continue;
+      // (dos palabras o más, aunque estén unidas por «y», comas o «·»: «Marketing y mercadeo», «PUM, index y parity»)
+      if (!(/\s/.test(crudo) && (crudo.match(/[a-záéíóúñ]{2,}/gi) ?? []).length >= 2) && !/^¡[a-záéíóúñ ]{3,}!$/i.test(crudo)) continue;
       // los textos con HTML (negritas, recuadro de fórmula) se revisan sin las etiquetas: el atributo class="…" no es código
       const sinHtml = /<\/?[a-z][^>]*>/i.test(crudo) ? crudo.replace(/<[^>]+>/g, ' ') : crudo;
-      if (/__|--|^\.|\d+px|sans-serif|\bvidrio\b|\bspan\b/.test(sinHtml)) continue;   // clases CSS y fuentes, no son frases
-      if (/^[\w./-]+$/.test(crudo) || /[{};=]|=>|\bimport\b|\.png|\.glb|rgba?\(/.test(sinHtml)) continue;
+      if (/__|--|^\.|\d+px|sans-serif|pointer:|\bvidrio\b|\bspan\b/.test(sinHtml)) continue;   // clases CSS y fuentes, no son frases
+      // código o CSS; el punto y coma en un párrafo («…entrepaños; cada producto…») sí es una frase
+      if (/^[\w./-]+$/.test(crudo) || /[{}]|\S=|=\S|;\S|^\s*[a-z-]+\s*:[^;]*;|\bimport\b|\.png|\.glb|rgba?\(/.test(sinHtml)) continue;
       const t = plano(crudo);
       if (t.length >= 6) frases.set((hombre ? 'h|' : 'm|') + t, { t, hombre });
     }

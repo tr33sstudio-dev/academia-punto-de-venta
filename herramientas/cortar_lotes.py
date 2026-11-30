@@ -67,6 +67,9 @@ def procesar(modelo, base):
     lista = json.load(open(base + '.json', encoding='utf8'))
     a = leer_audio(base + '.wav', SR)
     a16 = leer_audio(base + '.wav', 16000)
+    # pausas entre frases: silencios de al menos 0,5 s entre tramos de voz (en muestras)
+    tv = tramos_de_voz(a, pausa_min=0.5)
+    pausas = [(tv[k][1], tv[k + 1][0]) for k in range(len(tv) - 1)]
     segs, _ = modelo.transcribe(a16, language='es', word_timestamps=True, beam_size=1, vad_filter=False)
     trans = [(normal(w.word), w.start, w.end) for s in segs for w in s.words if normal(w.word)]
     # palabras esperadas, cada una con el número de frase a la que pertenece
@@ -95,8 +98,19 @@ def procesar(modelo, base):
         sig_ini = tiempos[orden[pos + 1]][0] if pos + 1 < len(orden) else len(a) / SR
         # la primera frase del lote empieza al comienzo del audio y la última termina al final
         # (si Whisper no reconoce la primera o la última palabra, no se corta un pedazo); el silencio se recorta abajo
-        a0 = punto_silencioso(a, int(prev_fin * SR), int(ini * SR)) if pos > 0 else (0 if i == 0 else max(0, int((ini - 0.15) * SR)))
-        a1 = punto_silencioso(a, int(fin * SR), int(sig_ini * SR)) if pos + 1 < len(orden) else (len(a) if i == len(lista) - 1 else min(len(a), int((fin + 0.4) * SR)))
+        # El corte va en la pausa entre frases (≥ 0,5 s) más cercana a esta frase:
+        # - si Whisper no reconoció la frase anterior (por ejemplo «Vista cenital»), no se arrastra un pedazo de ella;
+        # - si no reconoció la primera palabra de esta (un número, «Nombre,»), no se corta: la pausa está antes.
+        p0, p1 = int(prev_fin * SR) - 2400, int(ini * SR) + 2400
+        antes = [g for g in pausas if g[0] >= p0 and g[1] <= p1]
+        if i == 0: a0 = 0
+        elif antes: a0 = max(0, antes[-1][1] - int(0.05 * SR))
+        else: a0 = punto_silencioso(a, int(prev_fin * SR), int(ini * SR)) if pos > 0 else max(0, int((ini - 0.15) * SR))
+        q0, q1 = int(fin * SR) - 2400, int(sig_ini * SR) + 2400
+        despues = [g for g in pausas if g[0] >= q0 and g[1] <= q1]
+        if i == len(lista) - 1: a1 = len(a)
+        elif despues: a1 = min(len(a), despues[0][0] + int(0.1 * SR))
+        else: a1 = punto_silencioso(a, int(fin * SR), int(sig_ini * SR)) if pos + 1 < len(orden) else min(len(a), int((fin + 0.4) * SR))
         trozo = a[a0:a1].copy()
         # recorta silencios largos en los bordes y suaviza la entrada/salida
         umbral = max(np.abs(trozo).max() * 0.02, 1e-4) if len(trozo) else 0

@@ -201,6 +201,18 @@ export const distribucion: Actividad = {
       pintarAlfombras('neutro');
       Object.values(estands).forEach((e) => { e.div.classList.remove('bien', 'mal'); });
     };
+    /** Deja la tienda como estaba (las demás actividades usan la distribución original). */
+    const restaurar = async () => {
+      ui.ocultarPanel();
+      await Promise.all(ISLAS.map((isla) => estands[isla.id] && animarA(isla.id, ORIGINAL[isla.id], 900)));
+      Object.values(estands).forEach((e) => { e.etiqueta(); e.mallas.forEach((m) => { m.isPickable = false; m.metadata.tocable = false; }); });
+      marcas.forEach((q) => q());
+      Object.values(alfombras).forEach((a) => { a.mat.dispose(); a.malla.dispose(); });
+      mundo.verTecho(true);
+      mundo.miradaLibre = true;
+      await mundo.ver(VISTAS.panoramica, 2200, { curva: 'grua' });
+    };
+    let terminado = false;
     try {
       for (;;) {
         pintarReglas(false);
@@ -252,36 +264,39 @@ export const distribucion: Actividad = {
         for (const id of Object.keys(estands)) if (REGLAS.filter((r) => r.estands.includes(id)).every((r) => r.cumple(en))) bienAntes.add(id);
         pintar();
         const quedan = Object.keys(estands).filter((id) => !bienAntes.has(id)).map(nombre);
-        const d = await new Promise<string>((fin) => ui.panel({
+        // se acabaron los intentos y aún hay estands en rojo: la tienda se organiza sola, con su explicación
+        const sinIntentos = p < 100 && revisiones >= INTENTOS_SOLUCION;
+        const d = await new Promise<string>((fin) => { ui.panel({
           icono: p >= 85 ? 'trofeo' : 'mapa', etiqueta: `Resultado · intento ${revisiones}`,
           titulo: p === 100 ? '¡Distribución perfecta!' : p >= 70 ? 'Muy buena distribución' : 'Se puede mejorar',
-          texto: `<span class="puntaje-grande"><b>${p}</b><span>/ 100 puntos</span></span>` + (p < 100 ? `Revise: <b>${quedan.join(', ')}</b>. Puede cambiarlos con cualquier estand, también con los que están en <b>verde</b>: a veces el lugar correcto de uno lo ocupa otro que ya cumplía.` : ''),
+          texto: `<span class="puntaje-grande"><b>${p}</b><span>/ 100 puntos</span></span>` + (sinIntentos ? 'Se acabaron los intentos. <b>Ahora verá cómo debe quedar la tienda</b>: los estands se acomodan solos en su lugar correcto.' : p < 100 ? `Revise: <b>${quedan.join(', ')}</b>. Puede cambiarlos con cualquier estand, también con los que están en <b>verde</b>: a veces el lugar correcto de uno lo ocupa otro que ya cumplía.` : ''),
           extra: lista,
-          voz: [p === 100 ? '¡Distribución perfecta!' : 'Revise el resultado.', p === 100 ? 'Todas las reglas se cumplen.' : 'Los estands en rojo no cumplen una regla. Puede cambiarlos con cualquier estand, también con los que están en verde.'],
+          voz: sinIntentos ? ['Revise el resultado.', 'Se acabaron los intentos. Ahora verá cómo debe quedar la tienda.']
+            : [p === 100 ? '¡Distribución perfecta!' : 'Revise el resultado.', p === 100 ? 'Todas las reglas se cumplen.' : 'Los estands en rojo no cumplen una regla. Puede cambiarlos con cualquier estand, también con los que están en verde.'],
           acciones: p === 100
             ? [{ id: 'seguir', texto: 'Continuar', icono: 'flecha', alHacer: () => fin('seguir') }]
-            : revisiones >= INTENTOS_SOLUCION
-              // después de varios intentos, la tienda se organiza sola para que vea cómo queda todo en verde
-              ? [{ id: 'solucion', texto: 'Ver cómo debe quedar', icono: 'ojo', alHacer: () => fin('solucion') }, { id: 'mejorar', texto: 'Intentar otra vez', icono: 'repetir', tipo: 'secundario', alHacer: () => fin('mejorar') }]
-              : [{ id: 'mejorar', texto: 'Mover los que faltan', icono: 'repetir', alHacer: () => fin('mejorar') }, { id: 'seguir', texto: 'Terminar así', icono: 'flecha', tipo: 'secundario', alHacer: () => fin('seguir') }],
-        }));
+            : sinIntentos
+              ? []
+              // terminar con estands en rojo: también se muestra cómo debía quedar
+              : [{ id: 'mejorar', texto: 'Mover los que faltan', icono: 'repetir', alHacer: () => fin('mejorar') }, { id: 'seguir', texto: 'Terminar así', icono: 'flecha', tipo: 'secundario', alHacer: () => fin('solucion') }],
+        });
+        // sin intentos: cuando termina de leer el resultado (y deja verlo unos segundos), se organiza sola
+        if (sinIntentos) void Promise.all([espera(4500), ui.trasLaVoz()]).then(() => fin('solucion'));
+        });
         pintarAlfombras('neutro');
         Object.values(estands).forEach((e) => { e.div.classList.remove('bien', 'mal'); });
         if (d === 'solucion') { await mostrarSolucion(); break; }
         if (d === 'seguir') break;
       }
+      terminado = true;
     } finally {
       mundo.arrastre = null; mundo.alTocar = null;
-      ui.ocultarPanel();
-      // dejar la tienda como estaba (las demás actividades usan la distribución original)
-      await Promise.all(ISLAS.map((isla) => estands[isla.id] && animarA(isla.id, ORIGINAL[isla.id], 900)));
-      Object.values(estands).forEach((e) => { e.etiqueta(); e.mallas.forEach((m) => { m.isPickable = false; m.metadata.tocable = false; }); });
-      marcas.forEach((q) => q());
-      Object.values(alfombras).forEach((a) => { a.mat.dispose(); a.malla.dispose(); });
-      mundo.verTecho(true);
-      mundo.miradaLibre = true;
-      await mundo.ver(VISTAS.panoramica, 2200, { curva: 'grua' });
+      Object.values(estands).forEach((e) => e.mallas.forEach((m) => { m.isPickable = false; }));
+      // la vista cenital acompaña la narración hasta que termina; si algo falló, se restaura de una vez
+      await ui.trasLaVoz();
+      if (!terminado) await restaurar();
     }
-    return { puntaje: Math.max(40, mejor - (revisiones - 1) * 4), detalle: `Mejor distribución: ${mejor}/100 en ${revisiones} intento(s)` };
+    // la tienda organizada se queda en vista cenital durante «Actividad completada»; después vuelve a como estaba
+    return { puntaje: Math.max(40, mejor - (revisiones - 1) * 4), detalle: `Mejor distribución: ${mejor}/100 en ${revisiones} intento(s)`, despues: restaurar };
   },
 };

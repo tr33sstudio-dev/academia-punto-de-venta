@@ -152,7 +152,8 @@ export const vocabulario: Actividad = {
       // se ilumina TODO lo que corresponde al concepto, con su nombre, para que quede claro de qué se habla
       const luces = iluminar(p.parte);
       ui.aviso('ok', '¡Correcto!', ' ' + p.explica, 5600);
-      await espera(2800);
+      // pasa al siguiente concepto cuando termina la explicación (la primera vez)
+      await Promise.all([espera(2800), ui.trasLaVoz()]);
       luces.forEach((l) => l.dispose());
     }
 

@@ -68,7 +68,8 @@ export class Exhibidor {
   quitar(c: Cara) { c.unidades.forEach((u) => u.dispose()); this.caras = this.caras.filter((x) => x !== c); }
 
   /** Punto donde va la etiqueta de precio (en el riel, centrada en s). */
-  puntoEtiqueta(s: number): P3 { return this.punto(s, -0.004, this.m.z + this.m.riel - 0.022); }
+  // (2,2 cm por delante del borde de la repisa: más atrás, el mismo mueble tapaba la parte de abajo de la etiqueta)
+  puntoEtiqueta(s: number): P3 { return this.punto(s, -0.022, this.m.z + this.m.riel - 0.022); }
 
   etiqueta(sku: string, s: number): EtiquetaPrecio {
     const p = this.puntoEtiqueta(s);

@@ -41,12 +41,80 @@ export class UI {
   private progresoFn: (() => void) | null = null;
   private textoActual: string | string[] = '';
   private calcEl: HTMLElement | null = null;
+  /**
+   * libre = la persona ya completó esta parte: los botones para seguir funcionan de una vez y cortan la voz.
+   * Si no (la primera vez), con la voz encendida los botones para seguir esperan a que termine la narración.
+   */
+  libre = false;
+  /** Botones «Siguiente», «Continuar»…: la primera vez esperan a la voz; ya completada la parte, cortan la voz y siguen. */
+  private alRitmoDeLaVoz(botones: HTMLButtonElement[]) {
+    for (const b of botones) b.addEventListener('click', () => { if (this.libre) voz.callar(); }, { capture: true });
+    if (this.libre || !voz.activa) return;
+    const esperan = botones.filter((b) => !b.disabled);
+    for (const b of esperan) { b.disabled = true; b.classList.add('btn--escuchando'); b.title = 'Escuche la explicación completa'; }
+    void voz.silencio().then(() => { for (const b of esperan) { b.disabled = false; b.classList.remove('btn--escuchando'); b.title = ''; } });
+  }
+  /**
+   * Mientras la narradora explica (la primera vez), no se puede tocar la tienda ni lo que hay en el panel:
+   * así lo que se escucha va al tiempo de lo que se ve. Al terminar, una luz verde avisa «Ya puede empezar».
+   */
+  escuchando = false;
+  /** Avisa al mundo 3D que pause (true) o reanude (false) los toques. */
+  alEscuchar: ((escuchando: boolean) => void) | null = null;
+  private turnoEscucha = 0;
+  private finEscucha: Promise<void> = Promise.resolve();
+  esperarVoz(): Promise<void> {
+    if (this.libre || !voz.activa) return Promise.resolve();
+    const mio = ++this.turnoEscucha;
+    this.ponerEscucha(true);
+    this.finEscucha = voz.silencio().then(() => { if (mio === this.turnoEscucha) this.ponerEscucha(false); });
+    return this.finEscucha;
+  }
+  /** Termina cuando ya se puede interactuar (al instante si no hay narración en curso). */
+  async listo() { while (this.escuchando) await this.finEscucha; }
+  /** La primera vez, espera a que termine todo lo que se está narrando (para pasar a lo siguiente al ritmo de la voz). */
+  trasLaVoz(): Promise<void> { return this.libre || !voz.activa ? Promise.resolve() : voz.silencio(); }
+  private chipEscucha: HTMLElement | null = null;
+  private ponerEscucha(si: boolean) {
+    const antes = this.escuchando;
+    this.escuchando = si;
+    document.body.classList.toggle('escuchando', si);
+    this.alEscuchar?.(si);
+    this.chipEscucha?.remove(); this.chipEscucha = null;
+    if (si) {
+      this.chipEscucha = el('div', { class: 'escucha', role: 'status' }, el('span', { class: 'escucha__ondas' }, el('i'), el('i'), el('i')), el('span', {}, 'Escuche la explicación…'));
+      this.panelEl.append(this.chipEscucha);
+    } else if (antes && this.panelEl.style.display !== 'none') {
+      // luz verde: ya puede empezar
+      const chip = (this.chipEscucha = el('div', { class: 'escucha escucha--listo', role: 'status' }, el('span', { class: 'escucha__luz' }), el('span', {}, '¡Ya puede empezar!')));
+      this.panelEl.append(chip);
+      this.panelEl.classList.remove('panel--listo'); void this.panelEl.offsetWidth; this.panelEl.classList.add('panel--listo');
+      sonido.clic();
+      setTimeout(() => { chip.classList.add('escucha--sale'); setTimeout(() => { chip.remove(); if (this.chipEscucha === chip) this.chipEscucha = null; }, 400); this.panelEl.classList.remove('panel--listo'); }, 3200);
+    }
+  }
+  /** Si toca algo mientras se escucha la explicación, el aviso «Escuche la explicación…» se sacude. */
+  private bloquearMientrasHabla() {
+    const bloquear = (e: Event) => {
+      if (!this.escuchando) return;
+      const t = e.target as HTMLElement | null;
+      if (!t?.closest || t.closest('.panel__plegar, .panel__vermas, .escucha')) return;
+      if (!t.closest('.panel__extra, .panel__acciones, .capa-rotulos, .promo-ancla')) return;
+      if (e instanceof KeyboardEvent && (e.key === 'Tab' || e.key === 'Escape')) return;
+      e.preventDefault(); e.stopPropagation();
+      if (e.type === 'pointerdown' || e.type === 'keydown') {
+        const c = this.chipEscucha; if (c) { c.classList.remove('escucha--sacude'); void c.offsetWidth; c.classList.add('escucha--sacude'); }
+      }
+    };
+    for (const tipo of ['pointerdown', 'mousedown', 'touchstart', 'click', 'keydown', 'beforeinput']) document.addEventListener(tipo, bloquear, { capture: true, passive: false });
+  }
   /** Avisa al mundo 3D si hay panel (para correr el encuadre). */
   alCambiarPanel: ((visible: boolean) => void) | null = null;
   alCambiarLado: ((derecha: boolean) => void) | null = null;
 
   constructor(raiz: HTMLElement) {
     this.raiz = raiz;
+    this.bloquearMientrasHabla();
     try { if (localStorage.getItem('pdv-texto') === 'grande') document.documentElement.dataset.texto = 'grande'; } catch { /* sin almacenamiento */ }
   }
 
@@ -218,8 +286,8 @@ export class UI {
       texto, verMas,
       el('div', { class: 'panel__estado-cont' }),
       el('div', { class: 'panel__extra' }, o.extra ?? null));
-    // al tocar un botón del panel, la voz se calla de inmediato (no se superpone con lo siguiente)
-    const acc = el('div', { class: 'panel__acciones' }, ...(o.acciones ?? []).map((a) => boton({ ...a, alHacer: a.alHacer ? () => { voz.callar(); a.alHacer!(); } : undefined })));
+    // al tocar un botón la voz NO se corta: lo siguiente espera a que termine (cola en src/ui/voz.ts)
+    const acc = el('div', { class: 'panel__acciones' }, ...(o.acciones ?? []).map((a) => boton(a)));
     const nuevo = this.panelEl.style.display === 'none';
     this.panelEl.replaceChildren(cuerpo, acc);
     if (this.panelEl.classList.contains('panel--plegado')) { this.panelEl.classList.remove('panel--plegado'); if (!nuevo) this.alCambiarPanel?.(true); }
@@ -228,9 +296,11 @@ export class UI {
     this.panelEl.classList.remove('panel--entra'); void this.panelEl.offsetWidth; this.panelEl.classList.add('panel--entra');
     if (nuevo) this.alCambiarPanel?.(true);
     this.textoActual = o.voz ?? [o.titulo, o.texto];
-    if (o.leer !== false) this.leer(this.textoActual);
+    if (o.leer !== false) { this.leer(this.textoActual); void this.esperarVoz(); }
+    else if (this.escuchando) this.panelEl.append(this.chipEscucha!);
+    this.alRitmoDeLaVoz([...acc.querySelectorAll('button')] as HTMLButtonElement[]);
   }
-  ocultarPanel() { voz.callar(); this.tarea(null); if (this.panelEl.style.display !== 'none') { this.panelEl.style.display = 'none'; this.alCambiarPanel?.(false); } }
+  ocultarPanel() { this.tarea(null); if (this.panelEl.style.display !== 'none') { this.panelEl.style.display = 'none'; this.alCambiarPanel?.(false); } }
 
   // ---------- Secciones: botones para mover la cámara por partes de un mueble largo ----------
   secciones(lista: { nombre: string; ir: () => void }[], inicial = 0): () => void {
@@ -261,7 +331,9 @@ export class UI {
   extra(): HTMLElement | null { return this.panelEl.querySelector('.panel__extra'); }
   acciones(lista: Accion[]) {
     const acc = this.panelEl.querySelector('.panel__acciones');
-    acc?.replaceChildren(...lista.map(boton));
+    const bs = lista.map(boton);
+    acc?.replaceChildren(...bs);
+    this.alRitmoDeLaVoz(bs);
   }
 
   // ---------- Avisos (notificaciones de vidrio) ----------
@@ -280,11 +352,16 @@ export class UI {
     setTimeout(() => { a.classList.add('aviso--sale'); setTimeout(() => a.remove(), 350); }, ms);
     // solo frases (o exclamaciones como «¡Correcto!»): una palabra suelta como «Pista» no tiene audio grabado
     const partes = (dicho === false ? [] : dicho ?? [titulo, texto]).map((p) => p.trim()).filter((p) => /\s/.test(p) || /^¡.+!$/.test(p));
-    return partes.length ? voz.leer(partes) : Promise.resolve();
+    const leido = partes.length ? voz.leer(partes) : Promise.resolve();
+    // tras un error, se escucha la explicación completa antes de volver a intentar
+    if (tipo === 'error') void this.esperarVoz();
+    return leido;
   }
 
   // ---------- Ventanas ----------
-  modal(o: { titulo: string; html?: string; contenido?: HTMLElement; icono?: 'ok' | 'info' | 'error' | NombreIcono; kicker?: string; acciones: Accion[]; leer?: boolean; ancho?: 'normal' | 'ancho'; voz?: string[] }): Promise<string> {
+  modal(o: { titulo: string; html?: string; contenido?: HTMLElement; icono?: 'ok' | 'info' | 'error' | NombreIcono; kicker?: string; acciones: Accion[]; leer?: boolean; ancho?: 'normal' | 'ancho'; voz?: string[];
+    /** false: los botones funcionan de una vez, sin esperar a la voz (menús y decisiones como «Empezar de nuevo»). */
+    esperarVoz?: boolean }): Promise<string> {
     return new Promise((resolver) => {
       this.avisosEl.replaceChildren();
       const cuerpo = el('div', { class: 'modal__cuerpo' });
@@ -309,7 +386,7 @@ export class UI {
             if (a.alHacer) a.alHacer();
             capa.classList.add('capa--sale');
             setTimeout(() => capa.remove(), 220);
-            voz.callar(); resolver(a.id ?? String(i));
+            resolver(a.id ?? String(i));
           },
         });
         acc.append(b);
@@ -318,6 +395,7 @@ export class UI {
       sonido.transicion();
       (acc.querySelector('.btn--primario') as HTMLElement | null)?.focus({ preventScroll: true });
       if (o.leer !== false) this.leer(o.voz ?? [o.titulo, o.html ?? '']);
+      if (o.esperarVoz !== false) this.alRitmoDeLaVoz([...acc.querySelectorAll('button')] as HTMLButtonElement[]);
     });
   }
 
@@ -343,9 +421,10 @@ export class UI {
   private botonSiguiente(c: HTMLElement, texto?: string): Promise<void> {
     if (!texto) return Promise.resolve();
     return new Promise((ok) => {
-      const b = boton({ texto, icono: 'flecha', alHacer: () => { b.disabled = true; voz.callar(); ok(); } });
+      const b = boton({ texto, icono: 'flecha', alHacer: () => { b.disabled = true; ok(); } });
       b.classList.add('cine-siguiente');
       c.append(el('div', { class: 'cine-siguiente__cont' }, b));
+      this.alRitmoDeLaVoz([b]);
       c.classList.add('con-boton');
       const tecla = (e: KeyboardEvent) => { if ((e.key === 'Enter' || e.key === ' ' || e.key === 'ArrowRight') && !b.disabled) { window.removeEventListener('keydown', tecla); b.click(); } };
       window.addEventListener('keydown', tecla);

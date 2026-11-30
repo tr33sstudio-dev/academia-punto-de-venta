@@ -54,5 +54,141 @@
  {
   "t": "Mire cómo quedó: Snacks junto a las cajas, Licores adelante a la vista del personal, La Huerta cerca de la entrada, Abarrotes lejos de la entrada, Mascotas al fondo y Cuidado personal lejos de La Huerta.",
   "hombre": false
+ },
+ {
+  "t": "OSA y agotados (OOS)",
+  "hombre": false
+ },
+ {
+  "t": "Si no está exhibido, el cliente no lo puede comprar. El OSA mide la disponibilidad en el anaquel; un hueco es un out of stock: una venta perdida.",
+  "hombre": false
+ },
+ {
+  "t": "PUM, index y parity",
+  "hombre": false
+ },
+ {
+  "t": "El PUM compara productos de distinto tamaño. El index de precio dice si está por encima o por debajo de la competencia; en parity, al mismo nivel.",
+  "hombre": false
+ },
+ {
+  "t": "Marketing y mercadeo",
+  "hombre": false
+ },
+ {
+  "t": "La góndola tiene entrepaños; cada producto al frente es una cara; cada referencia es un SKU; y la familia de productos es la categoría.",
+  "hombre": false
+ },
+ {
+  "t": "Los sonidos de acierto y error.",
+  "hombre": false
+ },
+ {
+  "t": "La entrada",
+  "hombre": false
+ },
+ {
+  "t": "La Huerta",
+  "hombre": false
+ },
+ {
+  "t": "Bebidas y helados",
+  "hombre": false
+ },
+ {
+  "t": "Whisky y licores",
+  "hombre": false
+ },
+ {
+  "t": "Papas y snacks",
+  "hombre": false
+ },
+ {
+  "t": "Vinos, yogures y jugos",
+  "hombre": false
+ },
+ {
+  "t": "Una isla con dos caras: de un lado vinos y cervezas; del otro, yogures y jugos en caja. Cada cara es el espacio natural de su categoría.",
+  "hombre": false
+ },
+ {
+  "t": "Frescos y congelados",
+  "hombre": false
+ },
+ {
+  "t": "Panadería",
+  "hombre": false
+ },
+ {
+  "t": "La despensa",
+  "hombre": false
+ },
+ {
+  "t": "A la izquierda, cuidado personal (cremas, belleza y uñas); a la derecha, abarrotes (arroz, aceites, pastas y condimentos). Aquí aprenderá las partes de la góndola y armará un planograma.",
+  "hombre": false
+ },
+ {
+  "t": "Le ayudamos",
+  "hombre": false
+ },
+ {
+  "t": "Esa no es.",
+  "hombre": false
+ },
+ {
+  "t": "El precio no coincide con el del sistema. Un precio errado genera reclamos y pérdidas.",
+  "hombre": false
+ },
+ {
+  "t": "Esa etiqueta es de otro producto.",
+  "hombre": false
+ },
+ {
+  "t": "Nombre, precio y PUM coinciden con el producto.",
+  "hombre": false
+ },
+ {
+  "t": "Esta es la etiqueta correcta",
+  "hombre": false
+ },
+ {
+  "t": "Ahora Big Cola tiene 6 de 33 caras: 6 dividido entre 33 por 100 es igual a 18 coma 2 por ciento del lineal. Pasó de 6 coma 1 por ciento a 18 coma 2 por ciento, con las caras juntas para que el cliente vea un bloque de marca.",
+  "hombre": false
+ },
+ {
+  "t": "¡Sí! 24500 dividido entre 70000 por 100 es igual a 35 por ciento. Es el regalo más barato en pesos, pero el mayor descuento frente al precio.",
+  "hombre": false
+ },
+ {
+  "t": "20 menos 5 es igual a 15 con producto. 15 dividido entre 20 por 100 es igual a 75 por ciento.",
+  "hombre": false
+ },
+ {
+  "t": "Disponibilidad en el anaquel (OSA) es igual a referencias con producto dividido entre referencias revisadas por 100. Si está en bodega pero no exhibido, el cliente no lo puede comprar.",
+  "hombre": false
+ },
+ {
+  "t": "Vamos a reorganizar",
+  "hombre": false
+ },
+ {
+  "t": "Fue cordial, usó datos y ofreció un beneficio para la tienda. Ahora cumpla lo prometido: arme el exhibidor de Donkan.",
+  "hombre": false
+ },
+ {
+  "t": "No es correcto",
+  "hombre": false
+ },
+ {
+  "t": "Mi progreso",
+  "hombre": false
+ },
+ {
+  "t": "Se borrarán sus resultados de este navegador y la ruta empezará desde el principio.",
+  "hombre": false
+ },
+ {
+  "t": "Volvió a la lista.",
+  "hombre": false
  }
 ]

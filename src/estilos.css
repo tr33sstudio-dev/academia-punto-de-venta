@@ -733,3 +733,35 @@ body.modo-explorar .globo-anclado { display: none !important; }
 .promos-vistas { display: grid; grid-template-columns: repeat(auto-fill, minmax(118px, 1fr)); gap: 8px; }
 .promo--grande { position: static; transform: none; width: auto; }
 @media (max-width: 760px) { .promo { width: 96px; font-size: 9px; } .promo__precio { font-size: 13px; } .promos-vistas { grid-template-columns: repeat(3, 1fr); } }
+
+/* La primera vez, los botones para seguir esperan a que termine la narración */
+.btn.btn--escuchando { opacity: .6; cursor: progress; }
+.btn.btn--escuchando > span::after { content: ' · escuchando…'; font-weight: 500; opacity: .8; animation: escuchando 1.4s ease-in-out infinite; }
+@keyframes escuchando { 50% { opacity: .35; } }
+
+/* ---------- Mientras la narradora explica (primera vez): no se puede tocar; al terminar, luz verde ---------- */
+body.escuchando .panel__extra, body.escuchando .panel__acciones { opacity: .55; filter: saturate(.6); transition: opacity .3s, filter .3s; }
+body.escuchando .panel__extra *, body.escuchando .panel__acciones * { cursor: progress !important; }
+body.escuchando .capa-rotulos .promo-ancla { opacity: .7; cursor: progress; }
+.escucha { display: flex; align-items: center; gap: 10px; margin: 0 18px 14px; padding: 9px 14px; border-radius: 999px;
+  background: rgba(255,255,255,.08); border: 1px solid var(--linea); font-weight: 600; font-size: .92rem; animation: aparecer .3s; }
+.escucha__ondas { display: inline-flex; align-items: center; gap: 3px; height: 16px; }
+.escucha__ondas i { width: 3px; height: 100%; border-radius: 2px; background: currentColor; opacity: .8; animation: ondaVoz 1s ease-in-out infinite; }
+.escucha__ondas i:nth-child(2) { animation-delay: .15s; } .escucha__ondas i:nth-child(3) { animation-delay: .3s; }
+@keyframes ondaVoz { 0%, 100% { transform: scaleY(.3); } 50% { transform: scaleY(1); } }
+.escucha--sacude { animation: sacudir .4s; }
+.escucha--listo { background: rgba(46, 204, 113, .18); border-color: rgba(46, 204, 113, .7); color: #b9f5cf; }
+.escucha__luz { width: 12px; height: 12px; border-radius: 50%; background: #2ecc71; box-shadow: 0 0 0 0 rgba(46,204,113,.7); animation: luzLista 1s ease-out 3; }
+@keyframes luzLista { 0% { box-shadow: 0 0 0 0 rgba(46,204,113,.75); } 100% { box-shadow: 0 0 0 12px rgba(46,204,113,0); } }
+.escucha--sale { animation: desaparecer .4s forwards; }
+.panel.panel--listo { box-shadow: 0 0 0 2px rgba(46,204,113,.85), 0 0 28px rgba(46,204,113,.45); transition: box-shadow .4s; }
+
+/* ---------- Consulta del sistema (precio y PUM con los que se compara la etiqueta) ---------- */
+.sistema { margin: 4px 0 12px; padding: 10px 12px; border-radius: 12px; background: rgba(0,0,0,.28); border: 1px solid var(--linea); font-size: .9rem; }
+.sistema__titulo { margin: 0 0 6px; font-size: .72rem; letter-spacing: .08em; text-transform: uppercase; opacity: .7; font-weight: 700; }
+.sistema__fila { display: grid; grid-template-columns: 74px 1fr; gap: 2px 8px; padding: 5px 6px; border-radius: 8px; }
+.sistema__fila > span { opacity: .7; }
+.sistema__nota { grid-column: 2; color: #ff9a8f; font-weight: 600; }
+.sistema__nota:empty { display: none; }
+.sistema__fila--mal { background: rgba(229, 57, 53, .18); animation: sacudir .4s; }
+.sistema__formula { margin: 8px 0 0; font-size: .82rem; line-height: 1.4; opacity: .9; }

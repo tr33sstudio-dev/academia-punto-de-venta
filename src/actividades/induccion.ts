@@ -192,6 +192,7 @@ export const recorrido: Actividad = {
       const quitarGlobo = ui.cliente(q.quien, `«${q.dice}»`, q.av);
       ui.panel({ icono: 'chat', etiqueta: `Cliente ${i + 1} de ${preguntas.length}${racha >= 2 ? ` · racha de ${racha}` : ''}`, titulo: `${q.quien} pregunta`, texto: '¿A qué estand lo envía? <b>Toque el estand</b> en la vista de arriba. Lea en el globo lo que pide el cliente.', leer: false });
       void voz.leer([q.dice]);
+      void ui.esperarVoz();
       ui.tarea('Toque el estand al que debe ir el cliente', 'mapa');
       let intentos = 0;
       while (true) {

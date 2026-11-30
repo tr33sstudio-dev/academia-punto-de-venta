@@ -66,6 +66,8 @@ export const agotados: Actividad = {
     actualizar();
     let finTiempo: () => void = () => {};
     const porTiempo = new Promise<'tiempo'>((r) => (finTiempo = () => r('tiempo')));
+    // el tiempo corre cuando la narradora termina de explicar (la primera vez)
+    await ui.listo();
     const reloj = setInterval(() => { restante = Math.max(0, restante - 1); actualizar(); if (restante === 0) finTiempo(); }, 1000);
     ui.ayuda(() => {
       const i = zonas.findIndex((_, j) => !encontrados.has(j)); if (i < 0) return;

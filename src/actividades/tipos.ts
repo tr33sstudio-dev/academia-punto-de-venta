@@ -5,7 +5,11 @@ import type { NombreIcono } from '../ui/iconos';
 
 export interface Contexto { mundo: Mundo; ui: UI; progreso: Progreso }
 
-export interface ResultadoActividad { puntaje: number; detalle: string }
+export interface ResultadoActividad {
+  puntaje: number; detalle: string;
+  /** Se ejecuta al cerrar «Actividad completada» (p. ej., para dejar la tienda como estaba después de verla organizada). */
+  despues?: () => Promise<void>;
+}
 
 export interface Actividad {
   id: string;

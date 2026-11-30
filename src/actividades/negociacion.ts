@@ -104,7 +104,7 @@ function bocaAdmin(ctx: Contexto): { dispose(): void } {
   boca.scaling.set(0.05, 0.007, 1);
   let abierta = 0;
   const obs = s.onBeforeRenderObservable.add(() => {
-    const n = voz.nivel();
+    const n = voz.nivel(true);
     abierta += ((n > 0.04 ? 0.01 + n * 0.03 : 0.007) - abierta) * 0.45;
     boca.scaling.y = abierta; boca.scaling.x = 0.05 - abierta * 0.3;
   });
@@ -280,7 +280,9 @@ export const negociacion: Actividad = {
         const ro = RONDAS[i];
         mundo.ver(i % 2 === 0 ? VISTAS.negociacionCerca : VISTAS.negociacion, 1400, { curva: 'recta' });
         ui.ocultarPanel();
-        await decir(ro.dice);
+        // la primera vez, el reloj arranca cuando don Carlos termina de hablar
+        await decir(ro.dice, !ui.libre);
+        await ui.listo();
         const cont = el('div', {});
         const reloj = el('div', { class: 'reloj-resp' }, el('span', {}, `${SEGUNDOS} s`), el('div', { class: 'reloj-resp__barra' }, el('span')));
         ui.panel({ icono: 'chat', etiqueta: `Conversación · ${i + 1} de ${RONDAS.length}`, titulo: 'Responda rápido', texto: `Don Carlos tiene poco tiempo: elija en <b>${SEGUNDOS} segundos</b> lo que usted le diría para conseguir el espacio para <b>${marca.nombre}</b>.`, extra: el('div', {}, reloj, cont), leer: false });
