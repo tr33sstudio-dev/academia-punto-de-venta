@@ -190,5 +190,9 @@
  {
   "t": "Volvió a la lista.",
   "hombre": false
+ },
+ {
+  "t": "Don Carlos tiene poco tiempo: elija en 20 segundos lo que usted le diría para conseguir el espacio para Donkan.",
+  "hombre": false
  }
 ]

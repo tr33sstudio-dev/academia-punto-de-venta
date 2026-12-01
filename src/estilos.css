@@ -500,7 +500,6 @@ body.modo-cine::before, body.modo-cine::after { height: 9vh; }
 .cadena__paso { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 6px; text-align: center; font-size: .74rem; font-weight: 800; color: var(--suave); opacity: 0; animation: cadenaPaso .5s ease forwards; }
 .cadena__paso i { width: 46px; height: 46px; border-radius: 15px; display: grid; place-items: center; background: var(--vidrio-claro); border: 1px solid var(--linea-2); color: var(--texto); }
 .cadena__paso i svg { width: 24px; height: 24px; }
-.cadena__paso--fin i { background: var(--marca); color: var(--marca-tinta); border-color: transparent; box-shadow: 0 0 24px rgba(255,224,0,.4); }
 .cadena__flecha { flex: none; width: 18px; height: 2px; margin-top: -22px; background: linear-gradient(90deg, transparent, var(--marca)); opacity: 0; animation: cadenaPaso .4s ease forwards; }
 @keyframes cadenaPaso { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
 
@@ -508,8 +507,7 @@ body.modo-cine::before, body.modo-cine::after { height: 9vh; }
 .fichas { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; }
 .ficha { padding: 10px 12px; border-radius: 14px; background: var(--vidrio-claro); border: 1px solid var(--linea); font-size: .8rem; line-height: 1.35; color: var(--suave); opacity: 0; animation: cadenaPaso .45s ease forwards; }
 .ficha b { display: block; color: var(--texto); font-size: .88rem; margin-bottom: 2px; }
-.ficha--marca { border-color: rgba(255,224,0,.5); background: rgba(255,224,0,.08); }
-.ficha--marca b { color: var(--marca); }
+/* todas las fichas van del mismo color: un resaltado amarillo parecía una opción para escoger */
 .formula { display: block; padding: 12px 14px; border-radius: 14px; background: rgba(255,224,0,.08); border: 1px dashed rgba(255,224,0,.5); font-weight: 800; font-size: .95rem; color: #FFF6C8; text-align: center; }
 .formula small { display: block; margin-top: 4px; font-weight: 600; font-size: .8rem; color: var(--suave); }
 .versus { display: grid; grid-template-columns: 1fr auto 1fr; gap: 10px; align-items: stretch; }
@@ -561,7 +559,7 @@ body.modo-explorar #escena { cursor: grab; }
 .dpad__btn.activo, .dpad__btn:active { background: var(--marca); color: var(--marca-tinta); }
 .dpad__arriba { grid-column: 2; grid-row: 1; } .dpad__izq { grid-column: 1; grid-row: 2; } .dpad__der { grid-column: 3; grid-row: 2; } .dpad__abajo { grid-column: 2; grid-row: 3; }
 @media (pointer: fine) { .dpad { opacity: .75; } }
-@media (max-width: 760px) { .explorar { flex-direction: column; align-items: stretch; gap: 8px; bottom: 10px; } .dpad { bottom: 150px; left: 14px; } }
+@media (max-width: 760px) { .explorar { left: 12px; right: 12px; transform: none; max-width: none; flex-direction: column; align-items: stretch; gap: 8px; bottom: 10px; } .dpad { bottom: 176px; left: 14px; } }
 
 /* Botón «Siguiente» en tarjetas de la intro (la persona avanza a su ritmo) */
 .concepto.con-boton, .cita.con-boton { pointer-events: auto; }
@@ -576,6 +574,9 @@ body.modo-explorar #escena { cursor: grab; }
 .senal-globo { position: fixed; z-index: 61; width: 320px; padding: 12px 14px; border-radius: 14px; font-size: .9rem; line-height: 1.45; pointer-events: none; animation: aparecer .35s ease; }
 .senal-globo b { color: var(--marca); }
 .senalado { position: relative; z-index: 59; }
+/* el aro, el cursor y el globo nunca deben tapar el botón que señalan (#ui > * les devolvía los toques) */
+#ui > .senal-aro, #ui > .senal-cursor, #ui > .senal-globo { pointer-events: none; }
+body.modo-explorar .senal-aro, body.modo-explorar .senal-cursor, body.modo-explorar .senal-globo { display: none; }
 @keyframes senalLatir { 50% { box-shadow: 0 0 0 10px rgba(255,224,0,.08), 0 0 40px rgba(255,224,0,.75); } }
 @keyframes senalCursor { 0%, 100% { transform: translate(-4px, 6px); } 50% { transform: translate(-4px, -2px); } }
 

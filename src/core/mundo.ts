@@ -3,7 +3,7 @@ import {
   Mesh, AbstractMesh, InstancedMesh, StandardMaterial, PBRMaterial, Texture, DynamicTexture, VertexData, PointerEventTypes,
   ImportMeshAsync, Matrix, Node, MeshBuilder, CubeTexture, DefaultRenderingPipeline,
   ImageProcessingConfiguration, CascadedShadowGenerator, ShadowGenerator, GlowLayer, SelectionOutlineLayer,
-  Quaternion, type Light,
+  Quaternion, type Light, type AnimationGroup,
 } from '@babylonjs/core';
 import '@babylonjs/loaders/glTF';
 import type { P3 } from '../datos/tienda';
@@ -84,6 +84,7 @@ export class Mundo {
   private glow!: GlowLayer;
   private sombras: ShadowGenerator | null = null;
   private techo: AbstractMesh[] = [];
+  private animNPC: AnimationGroup[] = [];
   private res = 1;
   private resMax = 1;
   private fps = { cuadros: 0, desde: 0 };
@@ -163,7 +164,7 @@ export class Mundo {
   // ---------- Carga ----------
   async cargar(alProgreso: (p: number) => void) {
     let a = 0, b = 0;
-    const informar = () => alProgreso(a * 0.95 + b * 0.05);
+    const informar = () => alProgreso(a * 0.78 + b * 0.22);
     const [tienda, personas, datos, nevera] = await Promise.all([
       ImportMeshAsync('modelos/tienda.glb', this.scene, { onProgress: (e) => { if (e.lengthComputable) { a = e.loaded / e.total; informar(); } } }),
       ImportMeshAsync('modelos/personajes.glb', this.scene, { onProgress: (e) => { if (e.lengthComputable) { b = e.loaded / e.total; informar(); } } }),
@@ -178,6 +179,10 @@ export class Mundo {
     // Se suben 6 mm, imperceptible, y el piso queda siempre debajo.
     const raizPersonas = personas.meshes.find((m) => !m.parent);
     if (raizPersonas) { raizPersonas.position.y += 0.006; raizPersonas.computeWorldMatrix(true); }
+    // Personajes de Mixamo: cada uno respira en su lugar (reposo en bucle), cada uno a su propio ritmo
+    this.animNPC = personas.animationGroups;
+    for (const g of this.animNPC) g.stop();
+    for (const g of this.animNPC) if (g.name.endsWith('__reposo')) { g.start(true, 0.9 + Math.random() * 0.2, g.from, g.to); g.goToFrame(g.from + Math.random() * (g.to - g.from)); }
     const todas = [...tienda.meshes, ...personas.meshes, ...(nevera?.meshes ?? [])];
     for (const m of todas) {
       m.isPickable = false;
@@ -512,6 +517,15 @@ export class Mundo {
   }
   noTocables(mallas: AbstractMesh[]) { for (const m of mallas) { m.isPickable = false; if (m.metadata) m.metadata.tocable = false; } }
   mostrar(nombre: string, visible: boolean) { this.nodo(nombre)?.setEnabled(visible); }
+  /** Cambia la animación de un personaje (reposo, hablar, enojo) con una transición suave. */
+  animarNPC(nombre: string, clave: string) {
+    const propias = this.animNPC.filter((g) => g.name.startsWith(nombre + '__'));
+    const nueva = propias.find((g) => g.name === `${nombre}__${clave}`);
+    if (!nueva || nueva.isPlaying) return;
+    for (const g of propias) { g.enableBlending = true; g.blendingSpeed = 0.06; }
+    for (const g of propias) if (g !== nueva) g.stop();
+    nueva.start(true, 1, nueva.from, nueva.to);
+  }
 
   // ---------- Cámara ----------
   /** Toma de cámara hacia una vista (compatibilidad: [ojo, objetivo]). */

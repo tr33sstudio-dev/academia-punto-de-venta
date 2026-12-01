@@ -7,7 +7,7 @@ import { b2w } from '../core/mundo';
 import { el } from '../ui/ui';
 import { voz } from '../ui/voz';
 import { MARCAS, lineasAdmin, type Marca } from '../datos/dialogosAdmin.js';
-import { Color3, DynamicTexture, MeshBuilder, Ray, StandardMaterial, Vector3, type Mesh, type AbstractMesh } from '@babylonjs/core';
+import { Color3, DynamicTexture, MeshBuilder, StandardMaterial, type Mesh } from '@babylonjs/core';
 
 // ---------------------------------------------------------------------------
 // Datos: marcas que se pueden negociar y banco de situaciones (se eligen al azar)
@@ -69,46 +69,22 @@ function conversacion(m: Marca): Ronda[] {
 }
 
 // ---------------------------------------------------------------------------
-// Boca de don Carlos: se abre y se cierra con el volumen de la voz (lipsync básico)
+// Gestos de don Carlos (personaje de Mixamo): habla con las manos mientras suena su voz,
+// en silencio vuelve al reposo y, si se acaba el tiempo, se enoja.
 // ---------------------------------------------------------------------------
-function bocaAdmin(ctx: Contexto): { dispose(): void } {
+/** Mientras don Carlos está enojado, su voz no cambia el gesto a «hablar». */
+let enojoAdmin = false;
+function gestosAdmin(ctx: Contexto): { dispose(): void } {
   const { mundo } = ctx;
-  const s = mundo.scene;
-  const raiz = mundo.nodo(NPC.administrador);
-  const mallas = raiz ? (raiz.getChildMeshes(false) as AbstractMesh[]).filter((m) => m.isEnabled() && m.getTotalVertices() > 0) : [];
-  if (!mallas.length) return { dispose() {} };
-  mallas.forEach((m) => m.computeWorldMatrix(true));
-  const caja = mundo.caja(mallas);
-  const min = caja.min, max = caja.max;
-  const alto = max.y - min.y;
-  // la cara mira hacia la cámara de la negociación
-  const ojo = b2w(VISTAS.negociacion[0]);
-  const centro = new Vector3((min.x + max.x) / 2, 0, (min.z + max.z) / 2);
-  const haciaCam = new Vector3(ojo.x - centro.x, 0, ojo.z - centro.z).normalize();
-  // cabeza: el punto más alto; la boca, ~0.105 del alto bajo la coronilla y delante de la cara
-  const cabeza = mallas.flatMap((m) => { const p = m.getVerticesData('position'); if (!p) return []; const w = m.getWorldMatrix(); const out: Vector3[] = []; for (let i = 0; i < p.length; i += 3) { const v = Vector3.TransformCoordinates(new Vector3(p[i], p[i + 1], p[i + 2]), w); if (v.y > max.y - alto * 0.16) out.push(v); } return out; });
-  if (!cabeza.length) return { dispose() {} };
-  const cx = cabeza.reduce((a, v) => a + v.x, 0) / cabeza.length, cz = cabeza.reduce((a, v) => a + v.z, 0) / cabeza.length;
-  // un rayo desde delante de la cara hacia la boca dibujada: la boca 3D se pega a la superficie
-  const aprox = new Vector3(cx, max.y - alto * 0.113, cz);
-  const hit = s.pickWithRay(new Ray(aprox.add(haciaCam.scale(0.6)), haciaCam.scale(-1), 1.2), (m) => mallas.includes(m));
-  const normal = hit?.hit ? (hit.getNormal(true) ?? haciaCam) : haciaCam;
-  const n = normal.add(haciaCam).normalize();   // un poco hacia la cámara, para que se vea de frente
-  const pos = hit?.hit && hit.pickedPoint ? hit.pickedPoint.add(n.scale(0.004)) : aprox.add(haciaCam.scale(0.12));
-  const mat = new StandardMaterial('mat_boca', s);
-  mat.diffuseColor = new Color3(0.2, 0.05, 0.06); mat.emissiveColor = new Color3(0.14, 0.03, 0.04); mat.specularColor = Color3.Black();
-  mat.backFaceCulling = false;
-  const boca = MeshBuilder.CreateDisc('boca_admin', { radius: 0.5, tessellation: 24 }, s);
-  boca.material = mat; boca.isPickable = false; boca.position = pos;
-  boca.lookAt(pos.subtract(n));
-  boca.scaling.set(0.05, 0.007, 1);
-  let abierta = 0;
-  const obs = s.onBeforeRenderObservable.add(() => {
+  let ultimaVoz = 0;
+  const obs = mundo.scene.onBeforeRenderObservable.add(() => {
     const n = voz.nivel(true);
-    abierta += ((n > 0.04 ? 0.01 + n * 0.03 : 0.007) - abierta) * 0.45;
-    boca.scaling.y = abierta; boca.scaling.x = 0.05 - abierta * 0.3;
+    const ahora = performance.now();
+    if (enojoAdmin) ultimaVoz = 0;
+    else if (n > 0.04) { if (!ultimaVoz) mundo.animarNPC(NPC.administrador, 'hablar'); ultimaVoz = ahora; }
+    else if (ultimaVoz && ahora - ultimaVoz > 900) { ultimaVoz = 0; mundo.animarNPC(NPC.administrador, 'reposo'); }
   });
-  return { dispose: () => { s.onBeforeRenderObservable.remove(obs); boca.dispose(); mat.dispose(); } };
+  return { dispose: () => { mundo.scene.onBeforeRenderObservable.remove(obs); mundo.animarNPC(NPC.administrador, 'reposo'); } };
 }
 
 // ---------------------------------------------------------------------------
@@ -262,7 +238,7 @@ export const negociacion: Actividad = {
       interior.classList.toggle('globo--sin-cola', dy > 0);
     });
     const quitarGlobo = () => { mundo.scene.onAfterRenderObservable.remove(ajustar); quitarAncla(); };
-    const boca = bocaAdmin(ctx);
+    const boca = gestosAdmin(ctx);
     /** Muestra lo que dice don Carlos. Con esperarVoz, no sigue hasta que termina de hablar
      *  (así la narradora no lo interrumpe al aparecer el panel siguiente). */
     const decir = async (t: string, esperarVoz = false) => {
@@ -314,7 +290,9 @@ export const negociacion: Actividad = {
           ui.ocultarPanel();
           // primero se escucha «Se acabó el tiempo» y don Carlos se impacienta; luego, el letrero de Game over
           await ui.aviso('error', 'Se acabó el tiempo', ' Don Carlos se impacienta. Con un administrador ocupado hay que ser claro y rápido.', 5000);
+          enojoAdmin = true; ctx.mundo.animarNPC(NPC.administrador, 'enojo');
           await decir(lineasAdmin(marca).impaciente, true);
+          enojoAdmin = false; ctx.mundo.animarNPC(NPC.administrador, 'reposo');
           const quedan = INTENTOS - intento;
           await ui.gameOver(quedan > 0 ? 'Le queda un intento: la conversación vuelve a empezar.' : 'No quedan más intentos.', quedan > 0 ? 'Intentar de nuevo' : 'Continuar');
           if (quedan > 0) {

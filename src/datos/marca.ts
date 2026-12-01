@@ -22,3 +22,6 @@ export const MARCA = {
     info: '#1F4E79',
   },
 };
+
+// Solo en desarrollo: ?marca=neutra quita la marca del cliente (para grabar videos de venta).
+if (import.meta.env.DEV && new URLSearchParams(location.search).get('marca') === 'neutra') Object.assign(MARCA, { empresa: 'Demo', logo: 'marca/neutro.svg' });
