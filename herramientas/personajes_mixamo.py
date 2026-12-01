@@ -104,8 +104,35 @@ def quitar_pies(mallas):
         print('pies', c.name, len(borrar))
 
 
+def crear_boca(mallas, linea=1.582, bisagra=(0.0, 1.60), angulo=0.11):
+    """Joe no tiene hueso de mandíbula ni gestos: se crea la forma «boca» (boca abierta) girando la quijada
+    sobre la bisagra. Medidas en metros de la pose original del FBX (cara hacia -Y). La web la mueve con la voz."""
+    cuerpo = next((m for m in mallas if 'body' in m.name.lower()), None)
+    if not cuerpo: return
+    mw = cuerpo.matrix_world.copy(); inv = mw.inverted()
+    cuerpo.shape_key_add(name='Basis', from_mix=False)
+    sk = cuerpo.shape_key_add(name='boca', from_mix=False)
+    by, bz = bisagra
+    ca, sa = math.cos(angulo), math.sin(angulo)
+    suave = lambda t: 0.0 if t <= 0 else 1.0 if t >= 1 else t * t * (3 - 2 * t)
+    movidos = 0
+    for i, v in enumerate(cuerpo.data.vertices):
+        p = mw @ v.co
+        # entre los labios el corte es neto; hacia las comisuras y las mejillas la piel se estira de a poco
+        ax = abs(p.x)
+        rampa = 0.004 + 0.05 * suave((ax - 0.018) / 0.03)
+        w = suave((linea - p.z + rampa * 0.2) / rampa) * suave((p.z - 1.49) / 0.035) * suave((0.02 - p.y) / 0.05) * suave((0.075 - ax) / 0.035)
+        if w <= 0: continue
+        dy, dz = p.y - by, p.z - bz
+        a = angulo * w; c, s_ = math.cos(a), math.sin(a)
+        q = p.copy(); q.y = by + dy * c - dz * s_; q.z = bz + dy * s_ + dz * c
+        sk.data[i].co = inv @ q; movidos += 1
+    print('boca', cuerpo.name, movidos)
+
+
 for nombre, (archivo, (x, y), giro, alto) in PERSONAJES.items():
     arm, mallas, nuevos = importar(os.path.join(ORIGEN, archivo))
+    if nombre == 'NPC_Admin_MalGenio': crear_boca(mallas)
     accion = arm.animation_data.action if arm.animation_data else None
     # medir en el cuadro 0 (pose de reposo) y escalar a la altura del NPC anterior
     sc.frame_set(0)
@@ -124,6 +151,7 @@ for nombre, (archivo, (x, y), giro, alto) in PERSONAJES.items():
         original = m.name
         m.name = f'{nombre}_malla{i}'
         # la piel y los zapatos se reducen menos: si no, los pies atraviesan los zapatos
+        if m.data.shape_keys: continue   # la cara de don Carlos no se reduce (tiene la forma «boca»)
         d = m.modifiers.new('reducir', 'DECIMATE'); d.ratio = 0.6 if any(k in original.lower() for k in ('body', 'shoe', 'sneaker', 'boot')) else DECIMAR
         bpy.context.view_layer.objects.active = m
         # el decimado va antes de la armadura

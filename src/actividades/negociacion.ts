@@ -69,22 +69,26 @@ function conversacion(m: Marca): Ronda[] {
 }
 
 // ---------------------------------------------------------------------------
-// Gestos de don Carlos (personaje de Mixamo): habla con las manos mientras suena su voz,
+// Gestos de don Carlos (personaje de Mixamo): mueve la boca y las manos mientras suena su voz,
 // en silencio vuelve al reposo y, si se acaba el tiempo, se enoja.
 // ---------------------------------------------------------------------------
 /** Mientras don Carlos está enojado, su voz no cambia el gesto a «hablar». */
 let enojoAdmin = false;
 function gestosAdmin(ctx: Contexto): { dispose(): void } {
   const { mundo } = ctx;
-  let ultimaVoz = 0;
+  let ultimaVoz = 0, abierta = 0;
+  // la boca: forma «boca» (morph target) creada en herramientas/personajes_mixamo.py; se abre con el volumen de la voz
+  const bocas = (mundo.nodo(NPC.administrador)?.getChildMeshes() ?? []).map((m) => m.morphTargetManager?.getTarget(0)).filter((t) => !!t);
   const obs = mundo.scene.onBeforeRenderObservable.add(() => {
     const n = voz.nivel(true);
     const ahora = performance.now();
+    abierta += ((n > 0.04 ? Math.min(1, 0.2 + n * 1.8) : 0) - abierta) * 0.5;
+    for (const b of bocas) b.influence = abierta;
     if (enojoAdmin) ultimaVoz = 0;
     else if (n > 0.04) { if (!ultimaVoz) mundo.animarNPC(NPC.administrador, 'hablar'); ultimaVoz = ahora; }
     else if (ultimaVoz && ahora - ultimaVoz > 900) { ultimaVoz = 0; mundo.animarNPC(NPC.administrador, 'reposo'); }
   });
-  return { dispose: () => { mundo.scene.onBeforeRenderObservable.remove(obs); mundo.animarNPC(NPC.administrador, 'reposo'); } };
+  return { dispose: () => { mundo.scene.onBeforeRenderObservable.remove(obs); for (const b of bocas) b.influence = 0; mundo.animarNPC(NPC.administrador, 'reposo'); } };
 }
 
 // ---------------------------------------------------------------------------
