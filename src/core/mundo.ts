@@ -181,6 +181,8 @@ export class Mundo {
     if (raizPersonas) { raizPersonas.position.y += 0.006; raizPersonas.computeWorldMatrix(true); }
     // Personajes de Mixamo: cada uno respira en su lugar (reposo en bucle), cada uno a su propio ritmo
     this.animNPC = personas.animationGroups;
+    // la boca de don Carlos (morph target) arranca cerrada; solo la abre la voz en la negociación
+    for (const m of personas.meshes) { const mt = m.morphTargetManager; if (mt) for (let i = 0; i < mt.numTargets; i++) mt.getTarget(i).influence = 0; }
     for (const g of this.animNPC) g.stop();
     for (const g of this.animNPC) if (g.name.endsWith('__reposo')) { g.start(true, 0.9 + Math.random() * 0.2, g.from, g.to); g.goToFrame(g.from + Math.random() * (g.to - g.from)); }
     const todas = [...tienda.meshes, ...personas.meshes, ...(nevera?.meshes ?? [])];

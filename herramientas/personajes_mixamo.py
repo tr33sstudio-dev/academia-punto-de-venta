@@ -112,6 +112,7 @@ def crear_boca(mallas, linea=1.582, bisagra=(0.0, 1.60), angulo=0.11):
     mw = cuerpo.matrix_world.copy(); inv = mw.inverted()
     cuerpo.shape_key_add(name='Basis', from_mix=False)
     sk = cuerpo.shape_key_add(name='boca', from_mix=False)
+    sk.value = 0.0   # cerrada por defecto
     by, bz = bisagra
     ca, sa = math.cos(angulo), math.sin(angulo)
     suave = lambda t: 0.0 if t <= 0 else 1.0 if t >= 1 else t * t * (3 - 2 * t)
