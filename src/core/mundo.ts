@@ -41,6 +41,8 @@ interface LuzEscena { nombre: string; tipo: 'POINT' | 'SPOT' | 'AREA' | 'SUN'; p
 export interface CajaEscena { nombre?: string; min: P3; max: P3 }
 interface DatosEscena { luces: LuzEscena[]; estands: Record<string, { min: P3; max: P3 }>; grupos?: Record<string, CajaEscena>; huecos?: Record<string, CajaEscena[]> }
 
+interface MapaColision { x0: number; y0: number; celda: number; ancho: number; alto: number; datos: string }
+
 interface Anclado { el: HTMLElement; p: Vector3; desplazY?: number }
 
 const FOV_BASE = 0.9;
@@ -172,6 +174,7 @@ export class Mundo {
   /** Personajes y nevera de bebidas: se cargan después de la tienda, sin bloquear la entrada. */
   extras: Promise<void> = Promise.resolve();
   private visibles = new Map<string, boolean>();
+  private colision: (MapaColision & { bits: Uint8Array }) | null = null;
 
   async cargar(alProgreso: (p: number) => void) {
     // el decodificador Draco y el entorno se descargan mientras llega la tienda (antes esperaban a que terminara)
@@ -183,6 +186,8 @@ export class Mundo {
     const [tienda, datos] = await Promise.all([
       ImportMeshAsync(archivo, this.scene, { onProgress: (e) => { if (e.lengthComputable) alProgreso(e.loaded / e.total); } }),
       fetch('modelos/escena.json').then((r) => r.json() as Promise<DatosEscena>).catch(() => ({ luces: [], estands: {} } as DatosEscena)),
+      // mapa de colisiones del modo explorar (herramientas/mapa_colision.mjs): cajas, congeladores, columnas…
+      fetch('modelos/colision.json').then((r) => r.json() as Promise<MapaColision>).then((c) => { this.colision = { ...c, bits: Uint8Array.from(atob(c.datos), (ch) => ch.charCodeAt(0)) }; }).catch(() => undefined),
     ]);
     this.estands = datos.estands;
     this.grupos = datos.grupos ?? {};
@@ -805,6 +810,18 @@ export class Mundo {
     const m = 0.32;
     for (const e of Object.values(this.estands)) {
       if (p[0] > e.min[0] - m && p[0] < e.max[0] + m && p[1] > e.min[1] - m && p[1] < e.max[1] + m) return true;
+    }
+    // cajas, congeladores, columnas, carritos y paredes: antes se podían atravesar y, desde adentro, desaparecían
+    const c = this.colision;
+    if (c) {
+      const R = 0.28;
+      for (let k = 0; k <= 8; k++) {
+        const a = (k / 8) * Math.PI * 2, rr = k === 8 ? 0 : R;
+        const i = Math.floor((p[0] + Math.cos(a) * rr - c.x0) / c.celda), j = Math.floor((p[1] + Math.sin(a) * rr - c.y0) / c.celda);
+        if (i < 0 || j < 0 || i >= c.ancho || j >= c.alto) continue;
+        const n = j * c.ancho + i;
+        if (c.bits[n >> 3] & (1 << (n & 7))) return true;
+      }
     }
     return false;
   }
