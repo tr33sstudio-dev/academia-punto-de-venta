@@ -31,6 +31,8 @@ export const EASE = {
 export type { Calidad } from './equipo';
 /** Efectos según el equipo (ver core/equipo.ts). */
 export const CALIDAD: Calidad = PERFIL.calidad;
+/** Luces que calcula cada material: en celular, sol + relleno + las 2 más cercanas (ver asignarLuces). */
+const LUCES_POR_MATERIAL = CALIDAD === 'alta' ? 8 : 4;
 export const ES_PC = !matchMedia('(pointer: coarse)').matches;
 
 export interface Marcador { dispose(): void }
@@ -254,6 +256,7 @@ export class Mundo {
       if (m.material instanceof PBRMaterial) mats.add(m.material);
     }
     for (const mat of mats) this.ajustarMaterial(mat);
+    if (LUCES_POR_MATERIAL < 8) this.agregarALuces(nuevas);
     // compilar antes de mostrar (una vez por malla original; las instancias usan la de su original)
     await Promise.all(nuevas.filter((m): m is Mesh => m instanceof Mesh && !!m.material && m.getTotalVertices() > 0)
       .map((m) => m.material!.forceCompilationAsync(m, { useInstances: m.hasInstances }).catch(() => undefined)));
@@ -261,6 +264,21 @@ export class Mundo {
     this.scene.onAfterRenderObservable.addOnce(() => { for (const mat of mats) mat.freeze(); });
     // lo que se pidió mostrar u ocultar antes de que llegaran (p. ej. don Carlos oculto hasta la negociación)
     for (const [n, v] of this.visibles) this.nodo(n)?.setEnabled(v);
+  }
+
+  /** Suma mallas nuevas (personajes, nevera) a las luces cercanas sin quitarle las suyas a las demás. */
+  private agregarALuces(mallas: AbstractMesh[]) {
+    const puntuales = this.scene.lights.filter((l): l is SpotLight | PointLight => (l instanceof SpotLight || l instanceof PointLight) && l.includedOnlyMeshes.length > 0);
+    const n = LUCES_POR_MATERIAL - 2;
+    const extra = new Map<Light, AbstractMesh[]>();
+    for (const m of mallas) {
+      if (m.getTotalVertices() === 0) continue;
+      const c = m.getBoundingInfo().boundingBox.centerWorld;
+      for (const { l } of puntuales.map((l) => ({ l, d: Vector3.DistanceSquared(l.position, c) })).sort((a, b) => a.d - b.d).slice(0, n)) {
+        if (!extra.has(l)) extra.set(l, []); extra.get(l)!.push(m);
+      }
+    }
+    for (const [l, lista] of extra) l.includedOnlyMeshes = [...l.includedOnlyMeshes, ...lista];
   }
 
   private ambiente() {
@@ -307,7 +325,7 @@ export class Mundo {
 
   /** Ajustes de un material exportado de Blender (luces, vidrio, etiquetas con recorte…). */
   private ajustarMaterial(mat: PBRMaterial) {
-    mat.maxSimultaneousLights = 8;
+    mat.maxSimultaneousLights = LUCES_POR_MATERIAL;
     mat.metallic = Math.min(mat.metallic ?? 0, 0.35);
     mat.roughness = Math.max(mat.roughness ?? 0.6, 0.32);
     const n = mat.name;
@@ -506,6 +524,32 @@ export class Mundo {
         });
       }
     }
+    if (LUCES_POR_MATERIAL < 8) this.asignarLuces(s.meshes);
+  }
+
+  /**
+   * Celular: cada objeto recibe solo sus luces más cercanas (además del sol y el relleno). Con hasta 8 luces
+   * por material los sombreadores eran tan pesados que algunas tarjetas gráficas de celular no los compilaban
+   * a la primera: mientras reintentaban con versiones más simples, ese objeto no se dibujaba y «desaparecía».
+   */
+  private asignarLuces(mallas: AbstractMesh[]) {
+    const puntuales = this.scene.lights.filter((l): l is SpotLight | PointLight => l instanceof SpotLight || l instanceof PointLight);
+    const n = LUCES_POR_MATERIAL - 2;
+    const nuevas = new Map<Light, AbstractMesh[]>(puntuales.map((l) => [l, [...l.includedOnlyMeshes]]));
+    const acento = new Set(puntuales.filter((l) => l.includedOnlyMeshes.length > 0));
+    // las luces de acento conservan solo las mallas que les tocan por cercanía (se recalcula abajo)
+    for (const l of acento) nuevas.set(l, []);
+    for (const m of mallas) {
+      if (m.getTotalVertices() === 0) continue;
+      const c = m.getBoundingInfo().boundingBox.centerWorld;
+      const cerca = puntuales
+        .filter((l) => !acento.has(l) || l.includedOnlyMeshes.includes(m))
+        .map((l) => ({ l, d: Vector3.DistanceSquared(l.position, c) }))
+        .sort((a, b) => a.d - b.d).slice(0, n);
+      for (const { l } of cerca) nuevas.get(l)!.push(m);
+    }
+    // (una lista vacía en Babylon significa «ilumina todo»: si a una luz no le tocó nada, se apaga)
+    for (const [l, lista] of nuevas) { if (lista.length) l.includedOnlyMeshes = lista; else l.setEnabled(false); }
   }
 
   private postproceso() {

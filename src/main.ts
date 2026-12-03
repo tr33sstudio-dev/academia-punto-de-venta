@@ -9,6 +9,7 @@ import { sonido } from './ui/sonido';
 import { GLOSARIO } from './datos/conceptos';
 import { MARCA } from './datos/marca';
 import { NPC, VISTAS, type P3 } from './datos/tienda';
+import { activarDiagnostico } from './core/diag';
 import type { Actividad, Contexto } from './actividades/tipos';
 import { induccion, recorrido } from './actividades/induccion';
 import { vocabulario } from './actividades/vocabulario';
@@ -317,6 +318,7 @@ async function iniciar() {
     return;
   }
   if (import.meta.env.DEV) (window as any).__mundo = mundo;
+  activarDiagnostico(mundo.scene);
   mundo.mostrar(NPC.administrador, false);
   mundo.mostrar(NPC.mercaderista, false);
   await mundo.ver(VISTAS.exterior, 0);
