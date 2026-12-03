@@ -108,7 +108,9 @@ export class Mundo {
     switch (this.nivelEfectos++) {
       case 0: if (this.glow) this.glow.isEnabled = false; break;
       case 1: if (pp) { pp.bloomEnabled = false; pp.sharpenEnabled = false; pp.grainEnabled = false; pp.chromaticAberrationEnabled = false; } break;
-      case 2: if (this.sombras) this.sombras.getLight().shadowEnabled = false; break;
+      // sombras fijas (se calculan una vez): apagarlas obligaba a recompilar todos los materiales y,
+      // mientras tanto, los objetos que entraban en pantalla no se dibujaban
+      case 2: { const mapa = this.sombras?.getShadowMap(); if (mapa) mapa.refreshRate = 0; break; }
       default: return;
     }
     console.info('[rendimiento] menos efectos, nivel', this.nivelEfectos);
@@ -222,6 +224,10 @@ export class Mundo {
       // productos de la nevera de bebidas: sueltos (instancias), para que se vean nítidos y se puedan mover
       ImportMeshAsync('modelos/nevera.glb', this.scene).catch(() => null),
     ]);
+    // ocultos hasta tener sus sombreadores compilados: si no, en un celular lento se veían vacíos (o
+    // «desaparecían») unos segundos al girar la cámara hacia ellos, mientras el celular los compilaba
+    const raices = [personas.meshes.find((m) => !m.parent), nevera?.meshes.find((m) => !m.parent)].filter((m) => !!m);
+    for (const r of raices) r.setEnabled(false);
     // Las suelas de los personajes estaban justo en el plano del piso (z = 0): parpadeaban (z-fighting).
     // Se suben 6 mm, imperceptible, y el piso queda siempre debajo.
     const raizPersonas = personas.meshes.find((m) => !m.parent);
@@ -248,6 +254,10 @@ export class Mundo {
       if (m.material instanceof PBRMaterial) mats.add(m.material);
     }
     for (const mat of mats) this.ajustarMaterial(mat);
+    // compilar antes de mostrar (una vez por malla original; las instancias usan la de su original)
+    await Promise.all(nuevas.filter((m): m is Mesh => m instanceof Mesh && !!m.material && m.getTotalVertices() > 0)
+      .map((m) => m.material!.forceCompilationAsync(m, { useInstances: m.hasInstances }).catch(() => undefined)));
+    for (const r of raices) r.setEnabled(true);
     this.scene.onAfterRenderObservable.addOnce(() => { for (const mat of mats) mat.freeze(); });
     // lo que se pidió mostrar u ocultar antes de que llegaran (p. ej. don Carlos oculto hasta la negociación)
     for (const [n, v] of this.visibles) this.nodo(n)?.setEnabled(v);
