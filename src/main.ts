@@ -244,6 +244,10 @@ async function ejecutarPaso(ctx: Contexto, i: number): Promise<void> {
     contenido: el('div', {}, el('p', {}, el('b', {}, 'Lo que va a aprender')), lista, el('p', { class: 'nota' }, `Tiempo aproximado: ${a.minutos} minuto${a.minutos > 1 ? 's' : ''}.`)),
     acciones: [{ texto: 'Empezar', icono: 'flecha' }],
   });
+  // personajes y nevera llegan después de la tienda: casi siempre ya están cuando la persona toca «Empezar»
+  let extrasListos = false; void ctx.mundo.extras.then(() => (extrasListos = true));
+  await Promise.race([ctx.mundo.extras, espera(300)]);
+  if (!extrasListos) { void ui.aviso('info', 'Un momento', ' Terminando de cargar la tienda…', 6000, false); await ctx.mundo.extras; }
   for (;;) {
     ui.capitulo(String(i + 1), a.titulo, a.lugar, 2300);
     const r = await a.ejecutar(ctx);
@@ -319,6 +323,8 @@ async function iniciar() {
   carga.progreso(1);
   // esperar a que compilen los sombreadores antes de mostrar
   await mundo.scene.whenReadyAsync();
+  // personajes y nevera: empiezan a bajar ahora, mientras la persona ve la intro o lee el primer panel
+  void mundo.cargarDespues();
   await espera(300);
 
   const ctx: Contexto = { mundo, ui, progreso };

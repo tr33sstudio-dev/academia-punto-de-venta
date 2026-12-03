@@ -3,7 +3,7 @@ import {
   Mesh, AbstractMesh, InstancedMesh, StandardMaterial, PBRMaterial, Texture, DynamicTexture, VertexData, PointerEventTypes,
   ImportMeshAsync, Matrix, Node, MeshBuilder, CubeTexture, DefaultRenderingPipeline,
   ImageProcessingConfiguration, CascadedShadowGenerator, ShadowGenerator, GlowLayer, SelectionOutlineLayer,
-  Quaternion, type Light, type AnimationGroup,
+  Quaternion, DracoDecoder, type Light, type AnimationGroup,
 } from '@babylonjs/core';
 import '@babylonjs/loaders/glTF';
 import type { P3 } from '../datos/tienda';
@@ -162,19 +162,51 @@ export class Mundo {
   }
 
   // ---------- Carga ----------
+  /** Personajes y nevera de bebidas: se cargan después de la tienda, sin bloquear la entrada. */
+  extras: Promise<void> = Promise.resolve();
+  private visibles = new Map<string, boolean>();
+
   async cargar(alProgreso: (p: number) => void) {
-    let a = 0, b = 0;
-    const informar = () => alProgreso(a * 0.78 + b * 0.22);
-    const [tienda, personas, datos, nevera] = await Promise.all([
-      ImportMeshAsync('modelos/tienda.glb', this.scene, { onProgress: (e) => { if (e.lengthComputable) { a = e.loaded / e.total; informar(); } } }),
-      ImportMeshAsync('modelos/personajes.glb', this.scene, { onProgress: (e) => { if (e.lengthComputable) { b = e.loaded / e.total; informar(); } } }),
+    // el decodificador Draco y el entorno se descargan mientras llega la tienda (antes esperaban a que terminara)
+    void DracoDecoder.Default;
+    this.ambiente();
+    // en celular y tableta, una tienda más liviana: texturas a 512 px y geometría simplificada
+    // (herramientas/tienda_movil.mjs). La original pesa 27 MB y pide ~500 MB de memoria de video.
+    const archivo = CALIDAD === 'alta' ? 'modelos/tienda.glb' : 'modelos/tienda_movil.glb';
+    const [tienda, datos] = await Promise.all([
+      ImportMeshAsync(archivo, this.scene, { onProgress: (e) => { if (e.lengthComputable) alProgreso(e.loaded / e.total); } }),
       fetch('modelos/escena.json').then((r) => r.json() as Promise<DatosEscena>).catch(() => ({ luces: [], estands: {} } as DatosEscena)),
-      // productos de la nevera de bebidas: sueltos (instancias), para que se vean nítidos y se puedan mover
-      ImportMeshAsync('modelos/nevera.glb', this.scene).catch(() => null),
     ]);
     this.estands = datos.estands;
     this.grupos = datos.grupos ?? {};
     this.huecos = datos.huecos ?? {};
+    for (const m of tienda.meshes) {
+      m.isPickable = false;
+      if (!m.name.startsWith('STAND_')) m.freezeWorldMatrix();
+    }
+    this.techo = this.scene.meshes.filter((m) => /^ESTR_(Techo|Cubierta|Cielo_Raso|Lampara|Viga)/.test(m.name));
+    // El estand promocional tapaba la punta de góndola desde el pasillo: se corre a la derecha.
+    this.moverEstand('promocional', [-5.98, 49.45]);
+    this.materiales();
+    this.paredLadrillo();
+    this.letreroPanaderia();
+    // Paneles de luz del techo y del muro del fondo: su cara luminosa está en el mismo plano que la
+    // caja que los sostiene (z-fighting al mover la cámara). Se adelantan un poco en profundidad.
+    for (const mat of this.scene.materials) if (/^свет/.test(mat.name)) { mat.zOffset = -2; mat.zOffsetUnits = -4; }
+    this.luces(datos.luces);
+    this.postproceso();
+    this.capasResaltado();
+  }
+
+  /** Arranca la carga de personajes y nevera: después de mostrar la tienda, para no competir con ella. */
+  cargarDespues() { this.extras = this.cargarExtras(); return this.extras; }
+
+  private async cargarExtras() {
+    const [personas, nevera] = await Promise.all([
+      ImportMeshAsync('modelos/personajes.glb', this.scene),
+      // productos de la nevera de bebidas: sueltos (instancias), para que se vean nítidos y se puedan mover
+      ImportMeshAsync('modelos/nevera.glb', this.scene).catch(() => null),
+    ]);
     // Las suelas de los personajes estaban justo en el plano del piso (z = 0): parpadeaban (z-fighting).
     // Se suben 6 mm, imperceptible, y el piso queda siempre debajo.
     const raizPersonas = personas.meshes.find((m) => !m.parent);
@@ -185,24 +217,17 @@ export class Mundo {
     for (const m of personas.meshes) { const mt = m.morphTargetManager; if (mt) for (let i = 0; i < mt.numTargets; i++) mt.getTarget(i).influence = 0; }
     for (const g of this.animNPC) g.stop();
     for (const g of this.animNPC) if (g.name.endsWith('__reposo')) { g.start(true, 0.9 + Math.random() * 0.2, g.from, g.to); g.goToFrame(g.from + Math.random() * (g.to - g.from)); }
-    const todas = [...tienda.meshes, ...personas.meshes, ...(nevera?.meshes ?? [])];
-    for (const m of todas) {
-      m.isPickable = false;
-      if (!m.name.startsWith('STAND_')) m.freezeWorldMatrix();
+    const nuevas = [...personas.meshes, ...(nevera?.meshes ?? [])];
+    const mats = new Set<PBRMaterial>();
+    for (const m of nuevas) {
+      m.isPickable = false; m.freezeWorldMatrix(); m.receiveShadows = !!this.sombras;
+      if (this.sombras && m.getTotalVertices() > 0) this.sombras.addShadowCaster(m, false);
+      if (m.material instanceof PBRMaterial) mats.add(m.material);
     }
-    this.techo = this.scene.meshes.filter((m) => /^ESTR_(Techo|Cubierta|Cielo_Raso|Lampara|Viga)/.test(m.name));
-    // El estand promocional tapaba la punta de góndola desde el pasillo: se corre a la derecha.
-    this.moverEstand('promocional', [-5.98, 49.45]);
-    this.ambiente();
-    this.materiales();
-    this.paredLadrillo();
-    this.letreroPanaderia();
-    // Paneles de luz del techo y del muro del fondo: su cara luminosa está en el mismo plano que la
-    // caja que los sostiene (z-fighting al mover la cámara). Se adelantan un poco en profundidad.
-    for (const mat of this.scene.materials) if (/^свет/.test(mat.name)) { mat.zOffset = -2; mat.zOffsetUnits = -4; }
-    this.luces(datos.luces);
-    this.postproceso();
-    this.capasResaltado();
+    for (const mat of mats) this.ajustarMaterial(mat);
+    this.scene.onAfterRenderObservable.addOnce(() => { for (const mat of mats) mat.freeze(); });
+    // lo que se pidió mostrar u ocultar antes de que llegaran (p. ej. don Carlos oculto hasta la negociación)
+    for (const [n, v] of this.visibles) this.nodo(n)?.setEnabled(v);
   }
 
   private ambiente() {
@@ -241,39 +266,44 @@ export class Mundo {
 
     for (const mat of s.materials) {
       if (!(mat instanceof PBRMaterial) || mat === mp || mat === blanco) continue;
-      mat.maxSimultaneousLights = 8;
-      mat.metallic = Math.min(mat.metallic ?? 0, 0.35);
-      mat.roughness = Math.max(mat.roughness ?? 0.6, 0.32);
-      const n = mat.name;
-      if (n === 'свет' || /^luz|lamp/i.test(n)) {
-        mat.emissiveColor = new Color3(1, 0.97, 0.9); mat.emissiveIntensity = 2.4;
-      } else if (n === 'Cristal') {
-        // vitrina de la fachada
-        mat.alpha = 0.22; mat.roughness = 0.05; mat.metallic = 0.1; mat.transparencyMode = PBRMaterial.PBRMATERIAL_ALPHABLEND;
-      } else if (mat.alpha < 0.5) {
-        // vidrio, plástico de botellas, película de las bandejas y puertas de neveras:
-        // transparentes de verdad (sin el brillo blanco que tapa el líquido o la carne)
-        mat.roughness = 0.06; mat.metallic = 0;
-        mat.useRadianceOverAlpha = false; mat.useSpecularOverAlpha = false;
-        mat.environmentIntensity = 0.35;
-        mat.transparencyMode = PBRMaterial.PBRMATERIAL_ALPHABLEND;
-        mat.alpha = Math.min(mat.alpha, 0.12);
-        // el vidrio no tapa lo que hay detrás ni dentro (etiquetas, líquido): no escribe profundidad
-        mat.disableDepthWrite = true;
-      } else if (mat.alpha >= 0.99 && mat.albedoTexture?.hasAlpha && mat.transparencyMode === PBRMaterial.PBRMATERIAL_ALPHABLEND) {
-        // etiquetas con recorte (PNG con transparencia): se dibujan sólidas con recorte, no como transparentes.
-        // Como transparentes, al mover la cámara el vidrio de la botella a veces se dibujaba antes y las ocultaba.
-        mat.transparencyMode = PBRMaterial.PBRMATERIAL_ALPHATEST;
-        mat.useAlphaFromAlbedoTexture = true;
-        mat.alphaCutOff = 0.5;
-      } else if (/vidrio|glass/i.test(n)) {
-        // botellas de vidrio de color: opacas pero brillantes
-        mat.roughness = 0.12; mat.metallic = 0.05; mat.environmentIntensity = 1.3;
-      }
-      if (mat.emissiveTexture || (mat.emissiveColor && mat.emissiveColor.r + mat.emissiveColor.g + mat.emissiveColor.b > 0.05)) mat.emissiveIntensity = Math.max(mat.emissiveIntensity, 1.4);
+      this.ajustarMaterial(mat);
     }
     // congelar para rendimiento (después de configurar luces se recompilan una vez)
     s.onAfterRenderObservable.addOnce(() => { for (const mat of s.materials) if (mat instanceof PBRMaterial) mat.freeze(); });
+  }
+
+  /** Ajustes de un material exportado de Blender (luces, vidrio, etiquetas con recorte…). */
+  private ajustarMaterial(mat: PBRMaterial) {
+    mat.maxSimultaneousLights = 8;
+    mat.metallic = Math.min(mat.metallic ?? 0, 0.35);
+    mat.roughness = Math.max(mat.roughness ?? 0.6, 0.32);
+    const n = mat.name;
+    if (n === 'свет' || /^luz|lamp/i.test(n)) {
+      mat.emissiveColor = new Color3(1, 0.97, 0.9); mat.emissiveIntensity = 2.4;
+    } else if (n === 'Cristal') {
+      // vitrina de la fachada
+      mat.alpha = 0.22; mat.roughness = 0.05; mat.metallic = 0.1; mat.transparencyMode = PBRMaterial.PBRMATERIAL_ALPHABLEND;
+    } else if (mat.alpha < 0.5) {
+      // vidrio, plástico de botellas, película de las bandejas y puertas de neveras:
+      // transparentes de verdad (sin el brillo blanco que tapa el líquido o la carne)
+      mat.roughness = 0.06; mat.metallic = 0;
+      mat.useRadianceOverAlpha = false; mat.useSpecularOverAlpha = false;
+      mat.environmentIntensity = 0.35;
+      mat.transparencyMode = PBRMaterial.PBRMATERIAL_ALPHABLEND;
+      mat.alpha = Math.min(mat.alpha, 0.12);
+      // el vidrio no tapa lo que hay detrás ni dentro (etiquetas, líquido): no escribe profundidad
+      mat.disableDepthWrite = true;
+    } else if (mat.alpha >= 0.99 && mat.albedoTexture?.hasAlpha && mat.transparencyMode === PBRMaterial.PBRMATERIAL_ALPHABLEND) {
+      // etiquetas con recorte (PNG con transparencia): se dibujan sólidas con recorte, no como transparentes.
+      // Como transparentes, al mover la cámara el vidrio de la botella a veces se dibujaba antes y las ocultaba.
+      mat.transparencyMode = PBRMaterial.PBRMATERIAL_ALPHATEST;
+      mat.useAlphaFromAlbedoTexture = true;
+      mat.alphaCutOff = 0.5;
+    } else if (/vidrio|glass/i.test(n)) {
+      // botellas de vidrio de color: opacas pero brillantes
+      mat.roughness = 0.12; mat.metallic = 0.05; mat.environmentIntensity = 1.3;
+    }
+    if (mat.emissiveTexture || (mat.emissiveColor && mat.emissiveColor.r + mat.emissiveColor.g + mat.emissiveColor.b > 0.05)) mat.emissiveIntensity = Math.max(mat.emissiveIntensity, 1.4);
   }
 
   /**
@@ -518,7 +548,7 @@ export class Mundo {
     for (const m of mallas) { m.isPickable = true; m.metadata = { ...(m.metadata ?? {}), tocable: true, ...dato }; }
   }
   noTocables(mallas: AbstractMesh[]) { for (const m of mallas) { m.isPickable = false; if (m.metadata) m.metadata.tocable = false; } }
-  mostrar(nombre: string, visible: boolean) { this.nodo(nombre)?.setEnabled(visible); }
+  mostrar(nombre: string, visible: boolean) { this.visibles.set(nombre, visible); this.nodo(nombre)?.setEnabled(visible); }
   /** Cambia la animación de un personaje (reposo, hablar, enojo) con una transición suave. */
   animarNPC(nombre: string, clave: string) {
     const propias = this.animNPC.filter((g) => g.name.startsWith(nombre + '__'));
