@@ -210,7 +210,10 @@ export class Mundo {
 
   private async cargarExtras() {
     const [personas, nevera] = await Promise.all([
-      ImportMeshAsync('modelos/personajes.glb', this.scene),
+      // alwaysComputeSkeletonRootNode: cada malla queda bajo su personaje y los huesos se calculan cerca de él.
+      // Sin esto los huesos llevaban la posición en la tienda (decenas de metros) y en celular, que calcula
+      // con menos decimales, los personajes temblaban como gelatina.
+      ImportMeshAsync('modelos/personajes.glb', this.scene, { pluginOptions: { gltf: { alwaysComputeSkeletonRootNode: true } } }),
       // productos de la nevera de bebidas: sueltos (instancias), para que se vean nítidos y se puedan mover
       ImportMeshAsync('modelos/nevera.glb', this.scene).catch(() => null),
     ]);
@@ -218,6 +221,14 @@ export class Mundo {
     // Se suben 6 mm, imperceptible, y el piso queda siempre debajo.
     const raizPersonas = personas.meshes.find((m) => !m.parent);
     if (raizPersonas) { raizPersonas.position.y += 0.006; raizPersonas.computeWorldMatrix(true); }
+    // Cada personaje viene en el origen (así los huesos manejan números pequeños y no tiemblan en celular):
+    // aquí se ubica en su puesto de la tienda con los datos «pos» y «giro» que trae del exportador.
+    for (const n of personas.transformNodes) {
+      const ex = (n.metadata as { gltf?: { extras?: { pos?: P3; giro?: number } } } | null)?.gltf?.extras;
+      if (!ex?.pos) continue;
+      n.position = b2w(ex.pos);
+      n.rotationQuaternion = Quaternion.RotationAxis(Vector3.Up(), ex.giro ?? 0);
+    }
     // Personajes de Mixamo: cada uno respira en su lugar (reposo en bucle), cada uno a su propio ritmo
     this.animNPC = personas.animationGroups;
     // la boca de don Carlos (morph target) arranca cerrada; solo la abre la voz en la negociación

@@ -131,6 +131,64 @@ def crear_boca(mallas, linea=1.582, bisagra=(0.0, 1.60), angulo=0.11):
     print('boca', cuerpo.name, movidos)
 
 
+def _fcurves(accion):
+    """Curvas de una acción (Blender 4.4+ guarda las curvas en capas y canales)."""
+    try:
+        return list(accion.fcurves)
+    except Exception:
+        return [fc for capa in accion.layers for tira in capa.strips for cb in tira.channelbags for fc in cb.fcurves]
+
+
+def a_metros(arm, mallas):
+    """Mixamo viene en centímetros (armadura a escala 0,01): los huesos quedaban con números de miles y en el
+    celular, que calcula con menos decimales, los personajes temblaban como gelatina. Se aplica la escala
+    (esqueleto y mallas en metros) y los desplazamientos de las animaciones se pasan también a metros."""
+    sc = arm.scale.x
+    if abs(sc - 1) < 1e-6: return
+    bpy.ops.object.select_all(action='DESELECT')
+    arm.select_set(True)
+    for m in mallas: m.select_set(True)
+    bpy.context.view_layer.objects.active = arm
+    bpy.ops.object.transform_apply(location=False, rotation=False, scale=True)
+    acciones = {t.strips[0].action for t in arm.animation_data.nla_tracks if t.strips and t.strips[0].action}
+    for a in acciones:
+        for fc in _fcurves(a):
+            if fc.data_path.endswith('.location'):
+                for kp in fc.keyframe_points:
+                    kp.co[1] *= sc; kp.handle_left[1] *= sc; kp.handle_right[1] *= sc
+                fc.update()
+
+
+def al_origen(arm, nombre, mallas):
+    """Cada personaje se exporta en el origen y la web lo ubica en la tienda (extras «pos» y «giro»).
+    El exportador guarda los vértices de las mallas con esqueleto en coordenadas del mundo: si el personaje
+    quedaba en su puesto (a ~47 m del origen), huesos y vértices manejaban números grandes y en el celular,
+    que calcula con menos decimales, los personajes temblaban como gelatina."""
+    pos = list(arm.location); giro = arm.rotation_euler.z
+    arm.location = (0, 0, 0)
+    arm.rotation_euler = (arm.rotation_euler.x, arm.rotation_euler.y, 0)
+    bpy.context.view_layer.update()
+    vacio = bpy.data.objects.new(nombre, None)
+    bpy.context.scene.collection.objects.link(vacio)
+    vacio['pos'] = pos          # metros, ejes de Blender (x, y, z arriba)
+    vacio['giro'] = giro        # radianes alrededor del eje vertical
+    arm.name = nombre + '_esqueleto'
+    vacio.name = nombre
+    arm.parent = vacio
+    arm.matrix_parent_inverse.identity()
+
+
+def agregar_extras_admin(arm, nombre):
+    """Animaciones extra de don Carlos (sin malla): hablar y enojo."""
+    if True:
+        for clave, f in EXTRA_ADMIN.items():
+            a2, m2, n2 = importar(os.path.join(ORIGEN, f))
+            acc = a2.animation_data.action
+            a2.animation_data.action = None
+            nla(arm, acc, f'{nombre}__{clave}')
+            for o in n2: bpy.data.objects.remove(o)
+
+
 for nombre, (archivo, (x, y), giro, alto) in PERSONAJES.items():
     arm, mallas, nuevos = importar(os.path.join(ORIGEN, archivo))
     if nombre == 'NPC_Admin_MalGenio': crear_boca(mallas)
@@ -167,13 +225,12 @@ for nombre, (archivo, (x, y), giro, alto) in PERSONAJES.items():
         arm.animation_data.action = None
         nla(arm, accion, f'{nombre}__reposo')
     if nombre == 'NPC_Admin_MalGenio':
-        for clave, f in EXTRA_ADMIN.items():
-            a2, m2, n2 = importar(os.path.join(ORIGEN, f))
-            acc = a2.animation_data.action
-            a2.animation_data.action = None
-            nla(arm, acc, f'{nombre}__{clave}')
-            for o in n2: bpy.data.objects.remove(o)
+        agregar_extras_admin(arm, nombre)
+    a_metros(arm, mallas)
+    al_origen(arm, nombre, mallas)
     print('ok', nombre, round(h, 3), '->', alto)
+
+
 
 # texturas: reducir y dejar solo color y normales (lo especular/brillo no aporta en la web)
 for img in bpy.data.images:
@@ -196,5 +253,5 @@ for mat in bpy.data.materials:
 bpy.ops.export_scene.gltf(filepath=SALIDA, export_format='GLB', export_animation_mode='NLA_TRACKS',
                           export_image_format='WEBP', export_image_quality=80, export_apply=False,
                           export_yup=True, export_skins=True, export_def_bones=True, export_force_sampling=True, export_frame_step=2,
-                          export_optimize_animation_size=True, export_animations=True)
+                          export_optimize_animation_size=True, export_animations=True, export_extras=True)
 print('GLB', SALIDA, os.path.getsize(SALIDA) // 1024, 'KB')
