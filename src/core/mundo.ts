@@ -9,6 +9,7 @@ import '@babylonjs/loaders/glTF';
 import type { P3 } from '../datos/tienda';
 import { CATALOGO, imagenProducto } from '../datos/catalogo';
 import { texturaEtiqueta } from './etiquetas';
+import { PERFIL, type Calidad } from './equipo';
 
 /** Blender (z arriba) -> Babylon con sistema diestro (y arriba). */
 export const b2w = (p: P3) => new Vector3(p[0], p[2], -p[1]);
@@ -27,17 +28,9 @@ export const EASE = {
   rebote: (t: number) => { const c1 = 1.70158, c3 = c1 + 1; return 1 + c3 * Math.pow(t - 1, 3) + c1 * Math.pow(t - 1, 2); },
 };
 
-export type Calidad = 'alta' | 'media' | 'baja';
-function detectarCalidad(): Calidad {
-  const q = new URLSearchParams(location.search).get('calidad');
-  if (q === 'alta' || q === 'media' || q === 'baja') return q;
-  const tactil = matchMedia('(pointer: coarse)').matches;
-  const pequeno = Math.min(screen.width, screen.height) < 820;
-  if (tactil && pequeno) return 'baja';
-  if (tactil) return 'media';
-  return 'alta';
-}
-export const CALIDAD: Calidad = detectarCalidad();
+export type { Calidad } from './equipo';
+/** Efectos según el equipo (ver core/equipo.ts). */
+export const CALIDAD: Calidad = PERFIL.calidad;
 export const ES_PC = !matchMedia('(pointer: coarse)').matches;
 
 export interface Marcador { dispose(): void }
@@ -87,7 +80,9 @@ export class Mundo {
   private animNPC: AnimationGroup[] = [];
   private res = 1;
   private resMax = 1;
-  private fps = { cuadros: 0, desde: 0 };
+  // gracia: no se quitan efectos en los primeros segundos (compilación de sombreadores) ni seguidos
+  private fps = { cuadros: 0, desde: 0, gracia: performance.now() + 8000 };
+  private nivelEfectos = 0;
   /** Cada 2 s mira los cuadros por segundo: si va lento baja la resolución; si va sobrado, la sube. */
   private ajustarResolucion() {
     const ahora = performance.now();
@@ -96,22 +91,34 @@ export class Mundo {
     const dt = ahora - this.fps.desde;
     if (dt < 2000) return;
     const f = (this.fps.cuadros * 1000) / dt;
-    this.fps = { cuadros: 0, desde: ahora };
+    this.fps.cuadros = 0; this.fps.desde = ahora;
     if (document.hidden) return;
     let r = this.res;
+    // si ya está en la resolución mínima y sigue lento, se quitan efectos, uno por vez
+    if (f < 24 && r <= 1 && ahora > this.fps.gracia) { this.bajarEfectos(); this.fps.gracia = ahora + 4000; }
     if (f < 26 && r > 1) r = Math.max(1, r - 0.25);
     else if (f > 52 && r < this.resMax) r = Math.min(this.resMax, r + 0.25);
     if (r !== this.res) { this.res = r; this.engine.setHardwareScalingLevel(1 / r); }
+  }
+  /** Quita un efecto (del más caro de ver al más caro de calcular) cuando el equipo no da abasto. */
+  private bajarEfectos() {
+    const pp = this.pipeline;
+    switch (this.nivelEfectos++) {
+      case 0: if (this.glow) this.glow.isEnabled = false; break;
+      case 1: if (pp) { pp.bloomEnabled = false; pp.sharpenEnabled = false; pp.grainEnabled = false; pp.chromaticAberrationEnabled = false; } break;
+      case 2: if (this.sombras) this.sombras.getLight().shadowEnabled = false; break;
+      default: return;
+    }
+    console.info('[rendimiento] menos efectos, nivel', this.nivelEfectos);
   }
   private foco = { peso: 0, pesoT: 0, x: 0, y: 0 };
 
   constructor(canvas: HTMLCanvasElement, capaRotulos: HTMLElement) {
     this.capaRotulos = capaRotulos;
     this.engine = new Engine(canvas, CALIDAD !== 'baja', { preserveDrawingBuffer: false, stencil: true, powerPreference: 'high-performance' }, false);
-    const dpr = window.devicePixelRatio || 1;
     // Resolución: en celular antes se dibujaba a 1,25× (se veía pixelado en pantallas de alta densidad).
     // Ahora arranca nítida (hasta 2×) y se ajusta sola según la fluidez del equipo (ver ajustarResolucion).
-    this.resMax = Math.min(dpr, CALIDAD === 'alta' ? 1.75 : 2);
+    this.resMax = PERFIL.resMax;
     this.res = this.resMax;
     this.engine.setHardwareScalingLevel(1 / this.res);
     const scene = (this.scene = new Scene(this.engine));
@@ -170,9 +177,9 @@ export class Mundo {
     // el decodificador Draco y el entorno se descargan mientras llega la tienda (antes esperaban a que terminara)
     void DracoDecoder.Default;
     this.ambiente();
-    // en celular y tableta, una tienda más liviana: texturas a 512 px y geometría simplificada
+    // equipos sin potencia de sobra (o con red lenta): una tienda más liviana, texturas a 512 px y geometría simplificada
     // (herramientas/tienda_movil.mjs). La original pesa 27 MB y pide ~500 MB de memoria de video.
-    const archivo = CALIDAD === 'alta' ? 'modelos/tienda.glb' : 'modelos/tienda_movil.glb';
+    const archivo = PERFIL.tiendaCompleta ? 'modelos/tienda.glb' : 'modelos/tienda_movil.glb';
     const [tienda, datos] = await Promise.all([
       ImportMeshAsync(archivo, this.scene, { onProgress: (e) => { if (e.lengthComputable) alProgreso(e.loaded / e.total); } }),
       fetch('modelos/escena.json').then((r) => r.json() as Promise<DatosEscena>).catch(() => ({ luces: [], estands: {} } as DatosEscena)),
