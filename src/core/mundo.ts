@@ -586,6 +586,16 @@ export class Mundo {
     this.outlines.guia = mk('contorno_guia', new Color3(1, 0.88, 0), 3);
     this.outlines.ok = mk('contorno_ok', new Color3(0.24, 0.86, 0.59), 3);
     this.outlines.error = mk('contorno_error', new Color3(1, 0.36, 0.3), 3);
+    this.aplicarContraste(document.documentElement.dataset.contraste === 'alto');
+    window.addEventListener('pdv-contraste', (e) => this.aplicarContraste(!!(e as CustomEvent).detail));
+  }
+
+  /** Alto contraste en la tienda: contornos de resaltado el doble de gruesos y sin viñeta en los bordes. */
+  private contraste = false;
+  private aplicarContraste(on: boolean) {
+    this.contraste = on;
+    for (const o of Object.values(this.outlines)) o.capa.outlineThickness = on ? 6 : 3;
+    if (this.pipeline) this.pipeline.imageProcessing.vignetteEnabled = !on;
   }
 
   /** Muestra u oculta el techo (para la vista cenital). */
@@ -938,7 +948,7 @@ export class Mundo {
 
     // foco (viñeta más marcada mientras se resalta algo)
     this.foco.peso += (this.foco.pesoT - this.foco.peso) * b;
-    if (this.pipeline) this.pipeline.imageProcessing.vignetteWeight = 1.1 + this.foco.peso * 2.6;
+    if (this.pipeline && !this.contraste) this.pipeline.imageProcessing.vignetteWeight = 1.1 + this.foco.peso * 2.6;
 
     if (this.anclados.length) {
       for (const r of this.anclados) {

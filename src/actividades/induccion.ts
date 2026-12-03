@@ -67,6 +67,7 @@ export const induccion: Actividad = {
       { txt: /música/i, titulo: 'Música', texto: 'Enciende o apaga la <b>música de ambiente</b>.' },
       { txt: /Efectos/, titulo: 'Efectos', texto: 'Los <b>sonidos</b> de acierto y error.' },
       { txt: /Tamaño de letra/, titulo: 'Letra', texto: 'Agranda el <b>texto</b> si le cuesta leerlo.' },
+      { txt: /Alto contraste/, titulo: 'Alto contraste', texto: 'Pone fondos sólidos y colores más fuertes para <b>ver mejor</b> los textos y los botones.' },
       { txt: /Conceptos/, titulo: 'Conceptos', texto: 'El <b>glosario</b> con todas las definiciones de la capacitación, para estudiar.' },
       { txt: /Mi progreso/, titulo: 'Mi progreso', texto: 'Muestra en qué <b>paso</b> va y sus resultados.' },
       { txt: /Ayuda/, titulo: 'Ayuda', texto: 'Le da una <b>pista</b> y le señala en la tienda dónde tocar.' },

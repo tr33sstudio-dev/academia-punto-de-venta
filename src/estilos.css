@@ -627,8 +627,9 @@ body.modo-explorar .globo-anclado { display: none !important; }
   .barra__acciones.abierta > .chip-btn--sec:nth-child(5) { top: calc(100% + 108px); }
   .barra__acciones.abierta > .chip-btn--sec:nth-child(6) { top: calc(100% + 158px); }
   .barra__acciones.abierta > .chip-btn--sec:nth-child(7) { top: calc(100% + 208px); }
-  .chip-btn[title="Tamaño de letra"], .chip-btn[title="Mi progreso"] { display: none; }
-  .barra__acciones.abierta .chip-btn[title="Tamaño de letra"], .barra__acciones.abierta .chip-btn[title="Mi progreso"] { display: inline-flex; }
+  .barra__acciones.abierta > .chip-btn--sec:nth-child(8) { top: calc(100% + 258px); }
+  .chip-btn[title="Tamaño de letra"], .chip-btn[title="Alto contraste"], .chip-btn[title="Mi progreso"] { display: none; }
+  .barra__acciones.abierta .chip-btn[title="Tamaño de letra"], .barra__acciones.abierta .chip-btn[title="Alto contraste"], .barra__acciones.abierta .chip-btn[title="Mi progreso"] { display: inline-flex; }
   .barra__paso strong { font-size: .82rem; }
 }
 @media (max-width: 400px) {
@@ -786,3 +787,74 @@ body.escuchando .capa-rotulos .promo-ancla { opacity: .7; cursor: progress; }
 .game-over__titulo { margin: 0; font-size: clamp(3rem, 11vw, 6.5rem); font-weight: 900; letter-spacing: .06em; color: #ff3b30; text-shadow: 0 0 24px rgba(255,59,48,.65), 0 6px 0 #6b0c08; line-height: 1; }
 .game-over__texto { margin: 0; font-size: 1.15rem; font-weight: 600; max-width: 30ch; color: #fff; }
 @keyframes gameOverEntra { from { transform: scale(1.6); opacity: 0; } to { transform: none; opacity: 1; } }
+
+/* =====================================================================
+   Alto contraste (baja visión) · botón «Alto contraste» o el ajuste del sistema
+   Criterios WCAG 2.2 (la Res. 1519/2020 de MinTIC exige 2.1 AA; aquí se apunta a AAA):
+   - 1.4.6 Contraste mejorado: texto ≥ 7:1 → blanco #FFF y amarillo #FFE000 sobre negro puro (21:1 y 19,6:1).
+   - 1.4.11 Contraste no textual: bordes, iconos y estados ≥ 3:1 → bordes blancos de 2 px.
+   - 1.4.12 Espaciado del texto: interlineado 1,6 y algo más de espacio entre letras y palabras.
+   - 2.4.13 Apariencia del foco: contorno de 3 px amarillo con anillo negro, visible sobre cualquier fondo.
+   - 1.4.1 Uso del color: lo correcto y lo incorrecto llevan además ✓ / ✕ y borde grueso, no solo color.
+   Sin vidrio translúcido: detrás del texto siempre hay un fondo opaco (la tienda 3D no se cuela).
+   ===================================================================== */
+html[data-contraste="alto"] {
+  --vidrio: #000; --vidrio-2: #000; --vidrio-claro: #0A0A0A;
+  --linea: #FFFFFF; --linea-2: #FFFFFF;
+  --texto: #FFFFFF; --suave: #FFFFFF; --tenue: #E8E8E8;
+  --exito: #5CFFB5; --exito-fondo: #002A17;
+  --error: #FF8A80; --error-fondo: #330400;
+  --info: #9CC2FF;
+  --sombra: none; --brillo: none;
+}
+html[data-contraste="alto"] *, html[data-contraste="alto"] *::before, html[data-contraste="alto"] *::after {
+  -webkit-backdrop-filter: none !important; backdrop-filter: none !important; text-shadow: none !important;
+}
+html[data-contraste="alto"] body { letter-spacing: .012em; word-spacing: .06em; }
+html[data-contraste="alto"] :is(p, li, dd, .concepto__texto, .panel__texto, .modal p) { line-height: 1.6 !important; }
+html[data-contraste="alto"] :is(p, li, dd, span, small, label, td) { font-weight: 600; }
+html[data-contraste="alto"] :is(h1, h2, h3, strong, b) { font-weight: 800; }
+/* superficies: negro opaco con borde blanco */
+html[data-contraste="alto"] :is(.vidrio, .panel, .modal, .tarea, .aviso, .concepto, .cita, .dialogo, .calc, .explorar, .globo, .senal-globo, .cliente-globo, .reloj-resp, .menu-saltos) {
+  background: #000 !important; border: 2px solid #FFF !important; box-shadow: none !important;
+}
+html[data-contraste="alto"] :is(.ficha, .opcion, .versus > div, .glosario__cat, .cadena__paso i, .dpad__btn, .rotulo__txt, .etiqueta-estand > div, .titulo-cine__logo, .luz-etiqueta > span:last-child) {
+  background: #000 !important; border: 2px solid #FFF !important; box-shadow: none !important; color: #FFF;
+}
+html[data-contraste="alto"] .formula { background: #000 !important; border: 2px dashed #FFE000 !important; color: #FFF !important; }
+html[data-contraste="alto"] :is(.ficha b, .versus > div b, .glosario__cat dt) { color: #FFE000 !important; }
+/* textos que estaban en grises claros sobre vidrio */
+html[data-contraste="alto"] :is(.concepto__texto, .glosario__cat dd, .ficha, .cadena__paso, .versus > div, .opcion, .aviso__txt span, .nota) { color: #FFF !important; }
+/* botones: amarillo sólido con texto negro (17:1) o negro con borde blanco */
+html[data-contraste="alto"] .btn--primario { background: #FFE000 !important; color: #000 !important; border: 2px solid #FFE000 !important; box-shadow: none !important; }
+html[data-contraste="alto"] .btn--primario .btn__ic { background: #000 !important; color: #FFE000 !important; }
+html[data-contraste="alto"] .btn--secundario { background: #000 !important; color: #FFF !important; border: 2px solid #FFF !important; }
+html[data-contraste="alto"] .chip-btn { color: #FFF !important; }
+html[data-contraste="alto"] .chip-btn.activo { background: #FFE000 !important; color: #000 !important; }
+html[data-contraste="alto"] .barra__acciones.abierta > .chip-btn--sec { background: #000 !important; border: 2px solid #FFF !important; }
+/* opciones elegidas: además del color, borde grueso y marca de texto */
+html[data-contraste="alto"] .opcion.correcta { border: 3px solid var(--exito) !important; }
+html[data-contraste="alto"] .opcion.incorrecta { border: 3px dashed var(--error) !important; }
+html[data-contraste="alto"] .opcion.correcta::after { content: "✓"; margin-left: auto; font-weight: 900; color: var(--exito); }
+html[data-contraste="alto"] .opcion.incorrecta::after { content: "✕"; margin-left: auto; font-weight: 900; color: var(--error); }
+html[data-contraste="alto"] .letra { background: #FFF !important; color: #000 !important; }
+/* foco visible y grueso (teclado o lector de pantalla) */
+html[data-contraste="alto"] :focus-visible { outline: 3px solid #FFE000 !important; outline-offset: 3px !important; box-shadow: 0 0 0 6px #000 !important; }
+/* resaltados del texto del panel: subrayado sólido en vez de fondo suave */
+html[data-contraste="alto"] .panel b, html[data-contraste="alto"] .modal b { color: #FFE000; text-decoration: underline 2px; text-underline-offset: 3px; background: none !important; }
+/* marcas en la tienda */
+html[data-contraste="alto"] .baliza__txt { background: #FFE000 !important; color: #000 !important; border: 2px solid #000; box-shadow: none !important; }
+html[data-contraste="alto"] .baliza__anillo { border-width: 3px; }
+html[data-contraste="alto"] .luz-etiqueta--ok > span:last-child { border: 3px solid var(--exito) !important; }
+html[data-contraste="alto"] .luz-etiqueta--error > span:last-child { border: 3px dashed var(--error) !important; }
+/* botón desactivado: se nota que no está disponible, pero se puede leer (texto gris claro 12:1 y borde punteado) */
+html[data-contraste="alto"] .btn:disabled { opacity: 1 !important; background: #000 !important; color: #C8C8C8 !important; border: 2px dashed #C8C8C8 !important; }
+html[data-contraste="alto"] .btn:disabled .btn__ic { background: #000 !important; color: #C8C8C8 !important; }
+html[data-contraste="alto"] .barra__acciones.abierta > .chip-btn--sec.activo { background: #FFE000 !important; color: #000 !important; border-color: #FFE000 !important; }
+/* con el menú «Más» abierto, la barra queda por encima del recuadro de la tarea (antes tapaba «Música») */
+.barra:has(.barra__acciones.abierta) { z-index: 45; }
+/* títulos de la intro y de cada capítulo: sobre la tienda 3D no hay fondo fijo → velo negro casi opaco detrás */
+html[data-contraste="alto"] .titulo-cine::before { background: rgba(0,0,0,.9) !important; }
+html[data-contraste="alto"] .titulo-cine__sub, html[data-contraste="alto"] .capitulo__txt p { color: #FFF !important; }
+html[data-contraste="alto"] .capitulo__txt { background: #000; border: 2px solid #FFF; border-radius: 16px; padding: 10px 16px; }
+html[data-contraste="alto"] .saltar { background: #000 !important; color: #FFF !important; border: 2px solid #FFF !important; }

@@ -6,6 +6,7 @@ export const ICONO = {
   audio: s('<path d="M11 5 6.5 9H3v6h3.5L11 19z"/><path d="M15.5 8.6a5 5 0 0 1 0 6.8"/><path d="M18.6 5.6a9.4 9.4 0 0 1 0 12.8"/>'),
   silencio: s('<path d="M11 5 6.5 9H3v6h3.5L11 19z"/><path d="m16 9.5 5 5M21 9.5l-5 5"/>'),
   texto: s('<path d="M4 19 8.6 6h.8L14 19"/><path d="M5.7 14.5h6.6"/><path d="M15.5 19l2.8-7.5h.4L21.5 19"/><path d="M16.4 16.8h4.2"/>'),
+  contraste: s('<circle cx="12" cy="12" r="9"/><path d="M12 3a9 9 0 0 1 0 18z" fill="currentColor"/>'),
   lista: s('<path d="M9.5 6.5h10M9.5 12h10M9.5 17.5h10"/><circle cx="5" cy="6.5" r="1.2"/><circle cx="5" cy="12" r="1.2"/><circle cx="5" cy="17.5" r="1.2"/>'),
   ok: s('<path d="M20 6.5 9.5 17 4 11.5"/>', 2.4),
   no: s('<path d="M17.5 6.5l-11 11M6.5 6.5l11 11"/>', 2.4),

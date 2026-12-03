@@ -116,6 +116,12 @@ export class UI {
     this.raiz = raiz;
     this.bloquearMientrasHabla();
     try { if (localStorage.getItem('pdv-texto') === 'grande') document.documentElement.dataset.texto = 'grande'; } catch { /* sin almacenamiento */ }
+    // Alto contraste (baja visión): lo elegido por la persona; si nunca lo ha tocado, lo que pide su sistema
+    try {
+      const c = localStorage.getItem('pdv-contraste');
+      const sistema = matchMedia('(prefers-contrast: more)').matches || matchMedia('(forced-colors: active)').matches;
+      if (c === 'alto' || (c === null && sistema)) document.documentElement.dataset.contraste = 'alto';
+    } catch { /* sin almacenamiento */ }
   }
 
   // ---------- Pantalla de carga ----------
@@ -193,6 +199,18 @@ export class UI {
       try { localStorage.setItem('pdv-texto', g ? '' : 'grande'); } catch { /* */ }
       window.dispatchEvent(new Event('resize'));
     };
+    // Alto contraste: fondos opacos, texto blanco puro y bordes marcados (WCAG 2.2 · 1.4.6, 1.4.11, 1.4.12, 2.4.13)
+    const btnContraste = ic('contraste', 'Alto contraste');
+    const pintarContraste = () => { const a = document.documentElement.dataset.contraste === 'alto'; btnContraste.classList.toggle('activo', a); btnContraste.setAttribute('aria-pressed', String(a)); };
+    pintarContraste();
+    btnContraste.onclick = () => {
+      const a = document.documentElement.dataset.contraste !== 'alto';
+      if (a) document.documentElement.dataset.contraste = 'alto'; else delete document.documentElement.dataset.contraste;
+      try { localStorage.setItem('pdv-contraste', a ? 'alto' : 'normal'); } catch { /* */ }
+      pintarContraste();
+      window.dispatchEvent(new CustomEvent('pdv-contraste', { detail: a }));
+      void this.aviso('info', a ? 'Alto contraste activado' : 'Alto contraste apagado', a ? ' Colores más fuertes, fondos sólidos y letras más marcadas.' : ' Vuelve a los colores normales.', 2600, false);
+    };
     const btnProg = ic('lista', 'Mi progreso');
     btnProg.onclick = () => this.progresoFn?.();
     const btnGlos = ic('libro', 'Conceptos');
@@ -208,13 +226,13 @@ export class UI {
     btnAyuda.onclick = () => (this.ayudaFn ?? alAyuda)();
 
     // En celular, los botones secundarios se agrupan en «Más» (un menú desplegable) para que nada se solape.
-    for (const b of [btnMusica, btnSfx, btnTexto, btnGlos, btnProg]) b.classList.add('chip-btn--sec');
+    for (const b of [btnMusica, btnSfx, btnTexto, btnContraste, btnGlos, btnProg]) b.classList.add('chip-btn--sec');
     const btnMas = ic('lista', 'Más', 'chip-btn--mas');
     btnMas.setAttribute('aria-expanded', 'false');
-    const acciones = el('div', { class: 'barra__acciones vidrio' }, btnExpl, btnVoz, btnMusica, btnSfx, btnTexto, btnGlos, btnProg, btnMas, btnAyuda);
+    const acciones = el('div', { class: 'barra__acciones vidrio' }, btnExpl, btnVoz, btnMusica, btnSfx, btnTexto, btnContraste, btnGlos, btnProg, btnMas, btnAyuda);
     const cerrarMas = () => { acciones.classList.remove('abierta'); btnMas.setAttribute('aria-expanded', 'false'); };
     btnMas.onclick = (e) => { e.stopPropagation(); const a = acciones.classList.toggle('abierta'); btnMas.setAttribute('aria-expanded', String(a)); };
-    for (const b of [btnMusica, btnSfx, btnTexto, btnGlos, btnProg]) b.addEventListener('click', () => setTimeout(cerrarMas, 150));
+    for (const b of [btnMusica, btnSfx, btnTexto, btnContraste, btnGlos, btnProg]) b.addEventListener('click', () => setTimeout(cerrarMas, 150));
     document.addEventListener('pointerdown', (e) => { if (!acciones.contains(e.target as Node)) cerrarMas(); });
     this.barra = el('header', { class: 'barra' },
       el('div', { class: 'barra__marca vidrio' },
